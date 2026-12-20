@@ -84,4 +84,4 @@ not physically verified.
 
 ## License
 
-Apache-2.0. See `LICENSE` and `NOTICE`.
+GPL-3.0. See `LICENSE` and `NOTICE`.
