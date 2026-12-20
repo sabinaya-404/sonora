@@ -42,20 +42,20 @@ class SonoraPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var saveJob: Job? = null
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (!isPlaying) saveSnapshot()
+            if (!isPlaying) scope.launch { saveSnapshot() }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            saveSnapshot()
+            scope.launch { saveSnapshot() }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
-                saveSnapshot()
+                scope.launch { saveSnapshot() }
             }
         }
     }
@@ -134,7 +134,7 @@ class SonoraPlaybackService : MediaSessionService() {
         currentPlayer.prepare()
     }
 
-    private fun saveSnapshot() {
+    private suspend fun saveSnapshot() {
         val currentPlayer = player ?: return
         val mediaIds = (0 until currentPlayer.mediaItemCount)
             .map { index -> currentPlayer.getMediaItemAt(index).mediaId }
@@ -144,6 +144,6 @@ class SonoraPlaybackService : MediaSessionService() {
             currentIndex = currentPlayer.currentMediaItemIndex.coerceAtLeast(0),
             positionMs = currentPlayer.currentPosition.coerceAtLeast(0L),
         )
-        scope.launch { snapshotStore.save(snapshot) }
+        snapshotStore.save(snapshot)
     }
 }
