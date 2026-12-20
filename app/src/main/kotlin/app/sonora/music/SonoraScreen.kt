@@ -8,8 +8,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,10 +20,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,7 +41,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +57,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -590,33 +597,87 @@ private fun SeekSlider(
     durationMs: Long,
     onSeek: (Long) -> Unit,
 ) {
+    var dragFraction by remember(trackId) { mutableStateOf<Float?>(null) }
+    val fraction = dragFraction
+        ?: if (durationMs > 0L) {
+            (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    val trackColor = MaterialTheme.colorScheme.onSurface
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = formatDuration(positionMs),
             style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        var sliderPosition by remember(trackId) { mutableStateOf(positionMs.toFloat()) }
-        var isDragging by remember(trackId) { mutableStateOf(false) }
-        if (!isDragging) {
-            sliderPosition = positionMs.toFloat()
-        }
-        Slider(
-            value = sliderPosition.coerceIn(0f, durationMs.coerceAtLeast(1L).toFloat()),
-            onValueChange = {
-                isDragging = true
-                sliderPosition = it
-            },
-            onValueChangeFinished = {
-                isDragging = false
-                onSeek(sliderPosition.toLong())
-            },
+        Spacer(Modifier.size(8.dp))
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 8.dp),
-        )
+                .height(24.dp)
+                .pointerInput(trackId, durationMs) {
+                    detectTapGestures { offset ->
+                        if (durationMs > 0L) {
+                            val tapFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                            onSeek((tapFraction * durationMs).toLong())
+                        }
+                    }
+                }
+                .pointerInput(trackId, durationMs) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            dragFraction?.let { endFraction ->
+                                if (durationMs > 0L) {
+                                    onSeek((endFraction * durationMs).toLong())
+                                }
+                            }
+                            dragFraction = null
+                        },
+                        onDragCancel = { dragFraction = null },
+                    )
+                },
+        ) {
+            val thumbSize = if (dragFraction != null) 16.dp else 10.dp
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(trackColor.copy(alpha = 0.2f)),
+            )
+            if (fraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .width(maxWidth * fraction)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(trackColor),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = (maxWidth * fraction - thumbSize / 2).coerceIn(0.dp, maxWidth - thumbSize))
+                    .size(thumbSize)
+                    .clip(CircleShape)
+                    .background(trackColor),
+            )
+        }
+        Spacer(Modifier.size(8.dp))
         Text(
             text = formatDuration(durationMs),
             style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
