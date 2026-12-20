@@ -9,6 +9,8 @@ junit = "4.13.2"
 datastore = "1.2.0"
 media3 = "1.9.0"
 lifecycle = "2.10.0"
+kotlinxSerialization = "1.9.0"
+kotlinxCoroutines = "1.10.2"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
@@ -23,6 +25,8 @@ media3-session = { module = "androidx.media3:media3-session", version.ref = "med
 media3-datasource = { module = "androidx.media3:media3-datasource", version.ref = "media3" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
