@@ -102,6 +102,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
+            if (!showFullPlayer) {
             Column {
                 val currentTrack = uiState.currentTrack
                 if (currentTrack != null) {
@@ -148,6 +149,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         label = { Text("Search") },
                     )
                 }
+            }
             }
         },
     ) { innerPadding ->
