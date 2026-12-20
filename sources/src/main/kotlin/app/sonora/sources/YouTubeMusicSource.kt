@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -28,6 +29,7 @@ import java.net.URL
  * without cookies or a PO token. Both routes are known to change without notice.
  */
 class YouTubeMusicSource(
+    private val getter: (url: String, headers: Map<String, String>) -> String = ::httpGet,
     private val poster: (url: String, body: String, headers: Map<String, String>) -> String = ::httpPost,
 ) : MusicSource {
 
@@ -163,6 +165,55 @@ class YouTubeMusicSource(
         return AudioStream(url = best.url, mimeType = best.mimeType)
     }
 
+    suspend fun fetchBotGuardChallenge(): BotGuardChallenge {
+        val html = getter(
+            "https://www.youtube.com",
+            mapOf(
+                "User-Agent" to MAC_USER_AGENT,
+                "Accept-Language" to "en-US,en;q=0.7",
+            ),
+        )
+        val visitorData = Regex(""""VISITOR_DATA"\s*:\s*"([^"]+)"""")
+            .find(html)?.groupValues?.get(1)
+        val attestation = Regex("""window\.ytAtN\(\s*(\{[\s\S]*?\})\s*\)""")
+            .find(html)?.groupValues?.get(1)
+            ?: throw SourceException(ID, "BotGuard challenge not found in YouTube page")
+        val root = parseLooseJson(attestation)
+        val challenge = root["R"]?.jsonObject?.get("bgChallenge")?.jsonObject
+            ?: findBgChallenge(root)
+            ?: throw SourceException(ID, "BotGuard challenge missing from YouTube page")
+        val program = challenge["program"]?.jsonPrimitive?.contentOrNull
+            ?: throw SourceException(ID, "BotGuard program missing")
+        val globalName = challenge["globalName"]?.jsonPrimitive?.contentOrNull
+            ?: throw SourceException(ID, "BotGuard global name missing")
+        val interpreterUrl = challenge["interpreterUrl"]
+            ?.let { findFirstString(it) }
+            ?: throw SourceException(ID, "BotGuard interpreter URL missing")
+        return BotGuardChallenge(
+            program = program,
+            globalName = globalName,
+            interpreterUrl = interpreterUrl,
+            visitorData = visitorData,
+        )
+    }
+
+    suspend fun fetchIntegrityToken(botguardResponse: String): String {
+        val body = buildJsonArray {
+            add(JsonPrimitive(WAA_REQUEST_KEY))
+            add(JsonPrimitive(botguardResponse))
+        }.toString()
+        val headers = mapOf(
+            "Content-Type" to "application/json+protobuf",
+            "x-goog-api-key" to WAA_API_KEY,
+            "x-user-agent" to "grpc-web-javascript/0.1",
+            "User-Agent" to MAC_USER_AGENT,
+        )
+        val response = poster("https://www.youtube.com/api/jnn/v1/GenerateIT", body, headers)
+        val token = parseArray(response).firstOrNull()?.jsonPrimitive?.contentOrNull
+            ?: throw SourceException(ID, "Integrity token missing from response")
+        return token
+    }
+
     private data class AudioFormatCandidate(
         val itag: Int?,
         val bitrate: Long,
@@ -247,6 +298,10 @@ class YouTubeMusicSource(
         private const val WWW_BASE = "https://www.youtube.com"
         private const val WEB_API_KEY = "AIzaSyAO_FJ2SlqU8QSTEHLGCilw_Y9_11qcW8I"
         private const val VR_API_KEY = "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w"
+        private const val MAC_USER_AGENT =
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)"
+        private const val WAA_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
+        private const val WAA_REQUEST_KEY = "O43z0dpjhgX20SCx4KAo"
         private const val WEB_CLIENT_NAME = "WEB_REMIX"
         private const val WEB_CLIENT_VERSION = "1.20250204.01.00"
         private const val VR_CLIENT_NAME = "ANDROID_VR"
@@ -323,6 +378,86 @@ class YouTubeMusicSource(
                 ((groups[1].toLong() * 60L + groups[2].toLong()) * 60L + groups[3].toLong()) * 1_000L
             } else {
                 (groups[1].toLong() * 60L + groups[2].toLong()) * 1_000L
+            }
+        }
+
+        private fun parseArray(body: String): JsonArray = try {
+            Json.parseToJsonElement(body).jsonArray
+        } catch (error: Exception) {
+            throw SourceException(ID, "Invalid response from YouTube Music", error)
+        }
+
+        private fun findBgChallenge(element: JsonElement): JsonObject? {
+            when (element) {
+                is JsonObject -> {
+                    element["bgChallenge"]?.let { return it.jsonObject }
+                    element.values.forEach { value -> findBgChallenge(value)?.let { return it } }
+                }
+                is JsonArray -> {
+                    element.forEach { item -> findBgChallenge(item)?.let { return it } }
+                }
+                else -> Unit
+            }
+            return null
+        }
+
+        private fun findFirstString(element: JsonElement): String? {
+            when (element) {
+                is JsonObject -> {
+                    element.values.forEach { value -> findFirstString(value)?.let { return it } }
+                }
+                is JsonArray -> {
+                    element.forEach { item -> findFirstString(item)?.let { return it } }
+                }
+                is JsonPrimitive -> return element.contentOrNull
+            }
+            return null
+        }
+
+        private fun parseLooseJson(text: String): JsonObject {
+            var jsonText = Regex("""\\x([0-9A-Fa-f]{2})""").replace(text) { match ->
+                match.groupValues[1].toInt(16).toChar().toString()
+            }
+            jsonText = jsonText.replace(Regex(",\\s*([}\\]])"), "$1")
+            jsonText = Regex("""'((?:[^'\\]|\\[\s\S])*)'""").replace(jsonText) { match ->
+                val inner = match.groupValues[1]
+                    .replace("\\'", "'")
+                    .replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
+                "\"$inner\""
+            }
+            jsonText = Regex("""([{,]\s*)([a-zA-Z0-9_$]+)\s*:""").replace(jsonText, "$1\"$2\":")
+            return try {
+                Json.parseToJsonElement(jsonText).jsonObject
+            } catch (error: Exception) {
+                throw SourceException(ID, "Invalid BotGuard challenge data", error)
+            }
+        }
+
+        private fun httpGet(url: String, headers: Map<String, String>): String {
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                headers.forEach { (name, value) -> setRequestProperty(name, value) }
+            }
+            return try {
+                val stream = if (connection.responseCode in 200..299) {
+                    connection.inputStream
+                } else {
+                    connection.errorStream
+                }
+                val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (connection.responseCode !in 200..299) {
+                    throw SourceException(ID, "YouTube Music request failed: HTTP ${connection.responseCode}")
+                }
+                text
+            } catch (error: SourceException) {
+                throw error
+            } catch (error: Exception) {
+                throw SourceException(ID, "YouTube Music request failed", error)
+            } finally {
+                connection.disconnect()
             }
         }
 

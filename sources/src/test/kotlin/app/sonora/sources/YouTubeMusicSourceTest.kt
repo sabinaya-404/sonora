@@ -58,6 +58,38 @@ class YouTubeMusicSourceTest {
     }
 
     @Test
+    fun fetchBotGuardChallenge_parsesLooseJsonFromPageHtml() {
+        val html = """
+            <html><script>ytcfg.set({"VISITOR_DATA":"visitor123"});</script>
+            <script>window.ytAtN({R:{bgChallenge:{program:'prog\x41',globalName:trayride,interpreterUrl:{privateDoNotAccessOrElseTrustedResourceUrlWrappedValue:'//www.google.com/js/th/x.js',},},},});</script></html>
+        """.trimIndent()
+        val source = YouTubeMusicSource(getter = { _, _ -> html })
+        val challenge = kotlinx.coroutines.runBlocking { source.fetchBotGuardChallenge() }
+
+        assertEquals("progA", challenge.program)
+        assertEquals("trayride", challenge.globalName)
+        assertEquals("//www.google.com/js/th/x.js", challenge.interpreterUrl)
+        assertEquals("visitor123", challenge.visitorData)
+    }
+
+    @Test
+    fun fetchIntegrityToken_postsBotguardResponseAndReturnsToken() {
+        var capturedBody = ""
+        var capturedUrl = ""
+        val source = YouTubeMusicSource { url, body, _ ->
+            capturedUrl = url
+            capturedBody = body
+            """["integrity-token",43200,300,null]"""
+        }
+        val token = kotlinx.coroutines.runBlocking { source.fetchIntegrityToken("bg-response") }
+
+        assertEquals("integrity-token", token)
+        assertEquals("https://www.youtube.com/api/jnn/v1/GenerateIT", capturedUrl)
+        assertTrue(capturedBody.contains("O43z0dpjhgX20SCx4KAo"))
+        assertTrue(capturedBody.contains("bg-response"))
+    }
+
+    @Test
     fun resolveAudioStream_throwsWhenPlayabilityIsNotOk() {
         val source = YouTubeMusicSource { _, _, _ ->
             """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Please sign in"}}"""
