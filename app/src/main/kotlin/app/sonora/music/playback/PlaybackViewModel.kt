@@ -3,6 +3,7 @@ package app.sonora.music.playback
 import android.app.Application
 import android.content.ComponentName
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.sonora.music.media.LocalMusicRepository
@@ -12,6 +13,7 @@ import app.sonora.music.media.MissingAudioPermissionException
 import app.sonora.sources.YouTubeMusicSource
 import app.sonora.model.Track
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -59,6 +61,15 @@ class PlaybackViewModel(
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             scope.launch { refresh() }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            Log.w("SonoraPlayback", "Player error", error)
+            scope.launch {
+                _uiState.update {
+                    it.copy(searchErrorMessage = "Playback failed. Please try another track.")
+                }
+            }
         }
     }
 
@@ -147,19 +158,26 @@ class PlaybackViewModel(
     private fun playYouTubeTrack(track: Track) {
         val controller = mediaController
         if (controller == null) {
-            _uiState.update { it.copy(errorMessage = "Playback is starting. Please try again.") }
+            Log.w("SonoraPlayback", "No media controller when playing ${track.id}")
+            _uiState.update {
+                it.copy(searchErrorMessage = "Playback is starting. Please try again.")
+            }
             return
         }
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) { youTubeSource.resolveAudioStream(track.id) }
             }.onSuccess { stream ->
+                Log.i("SonoraPlayback", "Resolved ${track.id} mime=${stream.mimeType}")
                 val playable = track.copy(audioUri = stream.url)
                 controller.setMediaItems(listOf(playable.toMediaItem(stream.mimeType)), 0, 0)
                 controller.prepare()
                 controller.play()
-            }.onFailure {
-                _uiState.update { it.copy(errorMessage = "Could not start playback. Please try again.") }
+            }.onFailure { error ->
+                Log.w("SonoraPlayback", "Failed to resolve stream for ${track.id}", error)
+                _uiState.update {
+                    it.copy(searchErrorMessage = "Could not start playback. Please try again.")
+                }
             }
         }
     }
