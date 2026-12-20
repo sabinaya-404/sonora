@@ -179,9 +179,12 @@ class PlaybackViewModel(
                 controller.play()
             }.onFailure { error ->
                 Log.w("SonoraPlayback", "Failed to resolve stream for ${track.id}", error)
-                _uiState.update {
-                    it.copy(searchErrorMessage = "Could not start playback. Please try again.")
+                val message = if (error.message.orEmpty().contains("LOGIN_REQUIRED")) {
+                    "This track needs sign-in on YouTube and can't play here yet."
+                } else {
+                    "Could not start playback. Please try again."
                 }
+                _uiState.update { it.copy(searchErrorMessage = message) }
             }
         }
     }

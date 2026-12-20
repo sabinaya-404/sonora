@@ -41,6 +41,23 @@ class YouTubeMusicSourceTest {
     }
 
     @Test
+    fun resolveAudioStream_retriesWithNextVrClientAfterLoginRequired() {
+        var calls = 0
+        val source = YouTubeMusicSource { _, _, _ ->
+            calls++
+            if (calls == 1) {
+                """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you are not a bot"}}"""
+            } else {
+                PLAYER_RESPONSE
+            }
+        }
+        val stream = kotlinx.coroutines.runBlocking { source.resolveAudioStream("yt:dQw4w9WgXcQ") }
+
+        assertEquals(2, calls)
+        assertEquals("audio/webm", stream.mimeType)
+    }
+
+    @Test
     fun resolveAudioStream_throwsWhenPlayabilityIsNotOk() {
         val source = YouTubeMusicSource { _, _, _ ->
             """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Please sign in"}}"""

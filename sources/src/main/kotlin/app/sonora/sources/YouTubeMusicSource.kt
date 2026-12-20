@@ -79,6 +79,26 @@ class YouTubeMusicSource(
 
     override suspend fun resolveAudioStream(trackId: String): AudioStream {
         val videoId = trackId.removePrefix(PREFIX)
+        var lastError: SourceException? = null
+        for ((index, attempt) in VR_ATTEMPTS.withIndex()) {
+            if (index > 0) Thread.sleep(750L)
+            try {
+                return resolveWith(attempt, videoId)
+            } catch (error: SourceException) {
+                lastError = error
+            }
+        }
+        throw lastError ?: SourceException(ID, "No playable audio format for $videoId")
+    }
+
+    private data class VrAttempt(
+        val clientVersion: String,
+        val deviceModel: String,
+    )
+
+    private fun resolveWith(attempt: VrAttempt, videoId: String): AudioStream {
+        val userAgent =
+            "com.google.android.apps.youtube.vr.oculus/${attempt.clientVersion} (Linux; U; Android 14) gzip"
         val body = buildJsonObject {
             put(
                 "context",
@@ -87,9 +107,9 @@ class YouTubeMusicSource(
                         "client",
                         buildJsonObject {
                             put("clientName", VR_CLIENT_NAME)
-                            put("clientVersion", VR_CLIENT_VERSION)
+                            put("clientVersion", attempt.clientVersion)
                             put("deviceMake", "Oculus")
-                            put("deviceModel", "Quest 3")
+                            put("deviceModel", attempt.deviceModel)
                             put("osName", "Android")
                             put("osVersion", "14")
                             put("hl", "en")
@@ -105,9 +125,9 @@ class YouTubeMusicSource(
         }.toString()
         val headers = mapOf(
             "Content-Type" to "application/json",
-            "User-Agent" to VR_USER_AGENT,
+            "User-Agent" to userAgent,
             "x-youtube-client-name" to "28",
-            "x-youtube-client-version" to VR_CLIENT_VERSION,
+            "x-youtube-client-version" to attempt.clientVersion,
         )
         val response = parse(
             poster("$WWW_BASE/youtubei/v1/player?key=$VR_API_KEY&prettyPrint=false", body, headers),
@@ -230,11 +250,13 @@ class YouTubeMusicSource(
         private const val WEB_CLIENT_NAME = "WEB_REMIX"
         private const val WEB_CLIENT_VERSION = "1.20250204.01.00"
         private const val VR_CLIENT_NAME = "ANDROID_VR"
-        private const val VR_CLIENT_VERSION = "1.65.10"
         private const val WEB_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 13; 2201117TG) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
-        private const val VR_USER_AGENT =
-            "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 14) gzip"
+        private val VR_ATTEMPTS = listOf(
+            VrAttempt(clientVersion = "1.65.10", deviceModel = "Quest 3"),
+            VrAttempt(clientVersion = "1.69.10", deviceModel = "Quest 3"),
+            VrAttempt(clientVersion = "1.65.10", deviceModel = "Quest 2"),
+        )
         private const val SONGS_PARAMS = "EgWKAQIIAWoOEAMQBBAJEAMQBBAJEAoQQB"
         private const val PREFERRED_OPUS_ITAG = 251
         private const val PREFERRED_M4A_ITAG = 140
