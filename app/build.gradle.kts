@@ -42,8 +42,14 @@ kotlin {
 
 dependencies {
     implementation(project(":designsystem"))
+    implementation(project(":core:model"))
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
+    implementation(libs.androidx.datastore.preferences)
+}
+
+dependencies {
+    testImplementation(libs.junit)
 }
