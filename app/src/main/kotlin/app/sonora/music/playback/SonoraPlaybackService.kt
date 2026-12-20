@@ -1,0 +1,149 @@
+package app.sonora.music.playback
+
+import android.content.Context
+import android.content.Intent
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.ContentDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSource.Factory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import app.sonora.music.media.LocalMusicRepository
+import app.sonora.music.media.MediaStoreAudioTrackSource
+import app.sonora.model.PlaybackSnapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+class SonoraPlaybackService : MediaSessionService() {
+    @UnstableApi
+    private class ContentDataSourceFactory(
+        private val context: Context,
+    ) : Factory {
+        override fun createDataSource(): DataSource = ContentDataSource(context)
+    }
+
+    private lateinit var repository: LocalMusicRepository
+    private lateinit var snapshotStore: PlaybackSnapshotStore
+
+    private var player: ExoPlayer? = null
+    private var mediaSession: MediaSession? = null
+    private var saveJob: Job? = null
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying) saveSnapshot()
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            saveSnapshot()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                saveSnapshot()
+            }
+        }
+    }
+
+    @UnstableApi
+    override fun onCreate() {
+        super.onCreate()
+        val appContext = applicationContext
+        repository = LocalMusicRepository(MediaStoreAudioTrackSource(appContext))
+        snapshotStore = PlaybackSnapshotStore.create(appContext)
+
+        val exoPlayer = ExoPlayer.Builder(this)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(ContentDataSourceFactory(this)))
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .setUsage(C.USAGE_MEDIA)
+                    .build(),
+                /* handleAudioFocus = */ true,
+            )
+            .build()
+        exoPlayer.setHandleAudioBecomingNoisy(true)
+        exoPlayer.addListener(playerListener)
+        player = exoPlayer
+
+        val session = MediaSession.Builder(this, exoPlayer).build()
+        mediaSession = session
+
+        saveJob = scope.launch {
+            while (isActive) {
+                delay(5_000L)
+                saveSnapshot()
+            }
+        }
+
+        scope.launch { restorePlayback() }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+        return mediaSession
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val currentPlayer = player
+        if (currentPlayer == null || !currentPlayer.playWhenReady) {
+            stopSelf()
+        }
+    }
+
+    override fun onDestroy() {
+        saveJob?.cancel()
+        scope.launch {
+            saveSnapshot()
+            mediaSession?.release()
+            player?.release()
+            scope.cancel()
+        }
+        super.onDestroy()
+    }
+
+    private suspend fun restorePlayback() {
+        val currentPlayer = player ?: return
+        val snapshot = snapshotStore.snapshot.first() ?: return
+        if (snapshot.mediaIds.isEmpty()) return
+
+        val tracks = repository.load(snapshot.mediaIds)
+        if (tracks.isEmpty()) return
+
+        val index = snapshot.currentIndex.coerceIn(0, tracks.lastIndex)
+        val position = snapshot.positionMs
+            .coerceAtMost(tracks[index].durationMs)
+            .coerceAtLeast(0L)
+
+        currentPlayer.setMediaItems(tracks.map { it.toMediaItem() }, index, position)
+        currentPlayer.prepare()
+    }
+
+    private fun saveSnapshot() {
+        val currentPlayer = player ?: return
+        val mediaIds = (0 until currentPlayer.mediaItemCount)
+            .map { index -> currentPlayer.getMediaItemAt(index).mediaId }
+        if (mediaIds.isEmpty()) return
+        val snapshot = PlaybackSnapshot(
+            mediaIds = mediaIds,
+            currentIndex = currentPlayer.currentMediaItemIndex.coerceAtLeast(0),
+            positionMs = currentPlayer.currentPosition.coerceAtLeast(0L),
+        )
+        scope.launch { snapshotStore.save(snapshot) }
+    }
+}

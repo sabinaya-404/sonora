@@ -1,0 +1,169 @@
+package app.sonora.music.playback
+
+import android.app.Application
+import android.content.ComponentName
+import android.graphics.Bitmap
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.sonora.music.media.LocalMusicRepository
+import app.sonora.music.media.MediaStoreArtworkResolver
+import app.sonora.music.media.MediaStoreAudioTrackSource
+import app.sonora.music.media.MissingAudioPermissionException
+import app.sonora.model.Track
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class PlaybackUiState(
+    val tracks: List<Track> = emptyList(),
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+    val currentTrack: Track? = null,
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val artwork: Bitmap? = null,
+)
+
+class PlaybackViewModel(
+    application: Application,
+) : AndroidViewModel(application) {
+    private val repository = LocalMusicRepository(MediaStoreAudioTrackSource(application))
+    private val artworkResolver = MediaStoreArtworkResolver(application)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val _uiState = MutableStateFlow(PlaybackUiState())
+    val uiState: StateFlow<PlaybackUiState> = _uiState.asStateFlow()
+
+    private var mediaController: MediaController? = null
+    private var artworkTrackId: String? = null
+
+    private val playerListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            scope.launch { refresh() }
+        }
+    }
+
+    init {
+        connect()
+    }
+
+    fun scan() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.scan() }
+                .onSuccess { tracks ->
+                    _uiState.update { it.copy(tracks = tracks, isLoading = false) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = if (error is MissingAudioPermissionException) {
+                                "Allow access to audio files to browse your library."
+                            } else {
+                                "Could not read your library. Please try again."
+                            },
+                        )
+                    }
+                }
+        }
+    }
+
+    fun playTrack(track: Track) {
+        val tracks = _uiState.value.tracks
+        if (tracks.isEmpty()) {
+            scan()
+            return
+        }
+        val index = tracks.indexOfFirst { it.id == track.id }
+        val controller = mediaController
+        if (index < 0) return
+        if (controller == null) {
+            _uiState.update { it.copy(errorMessage = "Playback is starting. Please try again.") }
+            return
+        }
+        controller.setMediaItems(tracks.map { it.toMediaItem() }, index, 0L)
+        controller.prepare()
+        controller.play()
+    }
+
+    fun togglePlayback() {
+        val controller = mediaController
+        if (controller == null) {
+            _uiState.update { it.copy(errorMessage = "Playback is starting. Please try again.") }
+            return
+        }
+        if (controller.isPlaying) controller.pause() else controller.play()
+    }
+
+    fun next() {
+        mediaController?.seekToNextMediaItem()
+    }
+
+    fun previous() {
+        mediaController?.seekToPreviousMediaItem()
+    }
+
+    fun seekTo(positionMs: Long) {
+        mediaController?.seekTo(positionMs.coerceAtLeast(0L))
+    }
+
+    override fun onCleared() {
+        mediaController?.release()
+        mediaController = null
+        scope.cancel()
+        super.onCleared()
+    }
+
+    private fun connect() {
+        val context = getApplication<Application>()
+        val token = SessionToken(context, ComponentName(context, SonoraPlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener({
+            val controller = try {
+                future.get()
+            } catch (_: Exception) {
+                return@addListener
+            }
+            mediaController = controller
+            controller.addListener(playerListener)
+            refresh()
+        }, context.mainExecutor)
+    }
+
+    private fun refresh() {
+        val controller = mediaController ?: return
+        val track = controller.currentMediaItem?.toTrack(controller.duration)
+        _uiState.update {
+            it.copy(
+                currentTrack = track,
+                isPlaying = controller.isPlaying,
+                positionMs = controller.currentPosition.coerceAtLeast(0L),
+                durationMs = controller.duration
+                    .takeIf { it != C.TIME_UNSET }
+                    ?.coerceAtLeast(0L)
+                    ?: 0L,
+            )
+        }
+
+        val trackId = track?.id
+        if (trackId != artworkTrackId) {
+            artworkTrackId = trackId
+            viewModelScope.launch {
+                val artwork = track?.let { current -> artworkResolver.resolve(current) }
+                _uiState.update { it.copy(artwork = artwork) }
+            }
+        }
+    }
+}
