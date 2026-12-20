@@ -8,6 +8,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(libs.newpipe.extractor)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.core)
