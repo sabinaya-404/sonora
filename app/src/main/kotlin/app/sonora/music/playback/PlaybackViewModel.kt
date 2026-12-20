@@ -57,6 +57,7 @@ class PlaybackViewModel(
 
     private var mediaController: MediaController? = null
     private var artworkTrackId: String? = null
+    private var pendingYouTubeTrack: Track? = null
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -67,7 +68,10 @@ class PlaybackViewModel(
             Log.w("SonoraPlayback", "Player error", error)
             scope.launch {
                 _uiState.update {
-                    it.copy(searchErrorMessage = "Playback failed. Please try another track.")
+                    it.copy(
+                        errorMessage = "Playback failed. Please try another track.",
+                        searchErrorMessage = "Playback failed. Please try another track.",
+                    )
                 }
             }
         }
@@ -158,10 +162,9 @@ class PlaybackViewModel(
     private fun playYouTubeTrack(track: Track) {
         val controller = mediaController
         if (controller == null) {
-            Log.w("SonoraPlayback", "No media controller when playing ${track.id}")
-            _uiState.update {
-                it.copy(searchErrorMessage = "Playback is starting. Please try again.")
-            }
+            Log.w("SonoraPlayback", "Controller not ready, queueing ${track.id}")
+            pendingYouTubeTrack = track
+            _uiState.update { it.copy(searchErrorMessage = null) }
             return
         }
         viewModelScope.launch {
@@ -169,6 +172,7 @@ class PlaybackViewModel(
                 withContext(Dispatchers.IO) { youTubeSource.resolveAudioStream(track.id) }
             }.onSuccess { stream ->
                 Log.i("SonoraPlayback", "Resolved ${track.id} mime=${stream.mimeType}")
+                _uiState.update { it.copy(errorMessage = null, searchErrorMessage = null) }
                 val playable = track.copy(audioUri = stream.url)
                 controller.setMediaItems(listOf(playable.toMediaItem(stream.mimeType)), 0, 0)
                 controller.prepare()
@@ -223,6 +227,10 @@ class PlaybackViewModel(
             mediaController = controller
             controller.addListener(playerListener)
             refresh()
+            pendingYouTubeTrack?.let { pending ->
+                pendingYouTubeTrack = null
+                playYouTubeTrack(pending)
+            }
         }, context.mainExecutor)
     }
 
