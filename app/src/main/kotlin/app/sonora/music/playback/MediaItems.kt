@@ -19,6 +19,7 @@ fun Track.toMediaItem(mimeType: String? = null): MediaItem {
                 .setAlbumTitle(album)
                 .setTrackNumber(trackNumber)
                 .setDiscNumber(discNumber)
+                .setArtworkUri(artworkUri?.let { Uri.parse(it) })
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .build(),
@@ -34,6 +35,7 @@ fun MediaItem.toTrack(durationMs: Long): Track {
         artist = metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown artist",
         album = metadata.albumTitle?.toString(),
         durationMs = durationMs.coerceAtLeast(0L),
+        artworkUri = metadata.artworkUri?.toString(),
         audioUri = localConfiguration?.uri?.toString(),
     )
 }
