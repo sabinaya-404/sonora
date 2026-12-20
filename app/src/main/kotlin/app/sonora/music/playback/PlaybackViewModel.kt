@@ -35,6 +35,9 @@ data class PlaybackUiState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val artwork: Bitmap? = null,
+    val searchResults: List<Track> = emptyList(),
+    val isSearching: Boolean = false,
+    val searchErrorMessage: String? = null,
 )
 
 class PlaybackViewModel(
@@ -80,6 +83,34 @@ class PlaybackViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    fun searchYouTube(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            _uiState.update { it.copy(searchResults = emptyList(), searchErrorMessage = null) }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSearching = true, searchErrorMessage = null) }
+            runCatching {
+                withContext(Dispatchers.IO) { youTubeSource.search(trimmed, 20) }
+            }.onSuccess { page ->
+                _uiState.update {
+                    it.copy(
+                        searchResults = page.results.map { result -> result.track },
+                        isSearching = false,
+                    )
+                }
+            }.onFailure {
+                _uiState.update {
+                    it.copy(
+                        isSearching = false,
+                        searchErrorMessage = "YouTube Music search failed. Check your connection and try again.",
+                    )
+                }
+            }
         }
     }
 
