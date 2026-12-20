@@ -5,11 +5,14 @@ full-bleed artwork, artwork-derived backgrounds, and a focused playback experien
 
 ## Status
 
-M3 local playback foundation: MediaStore discovery, Android 12+ media permissions,
-track metadata/artwork retrieval, Media3/ExoPlayer playback, a MediaSessionService,
-basic library/player controls, and queue/position persistence. The interface is a
-minimal functional library and mini-player; the full Apple Music-inspired visual
-interface is M4. Provider and addon support is not implemented.
+M3 local playback foundation plus the first provider and interface work: MediaStore
+discovery, Android 12+ media permissions, track metadata/artwork retrieval,
+Media3/ExoPlayer playback, a MediaSessionService, and queue/position persistence.
+The interface now uses an Apple Music-inspired tabbed shell (Library and Search)
+with a mini-player and full player screen. YouTube Music search and playback are
+implemented in the `sources` module through the unofficial InnerTube API; see the
+playback notes below. On-device playback of YouTube Music streams still needs
+verification on a physical phone.
 
 M2 foundation: Gradle build, module boundaries, design tokens, domain/provider
 contracts, and the initial themed launcher.
@@ -49,7 +52,7 @@ Install the debug build on a connected device:
   and composition root.
 - `designsystem`: color, typography, shape, and theme foundation.
 - `core:model`: pure Kotlin domain models, queue logic, snapshot codec, and metadata mapping.
-- `sources`: provider contract only; no providers are implemented yet.
+- `sources`: provider contract plus the YouTube Music InnerTube provider (search and stream resolution).
 
 `app` depends on `core:model` for the playback domain and on `designsystem` for the UI.
 
@@ -63,8 +66,13 @@ Install the debug build on a connected device:
   `MediaSessionService` with foreground service type `mediaPlayback`, and Media3
   notification/lock-screen controls. Queue and playback position are persisted in
   DataStore and restored when the playback service starts.
-- The current UI is a list plus a mini player with play/pause, next/previous, and
-  seeking. Full artwork-rich browsing and the complete visual design are later work.
+- The current UI has Library and Search tabs, a mini-player, and a full player
+  screen with play/pause, next/previous, and seeking.
+- YouTube Music uses the unofficial InnerTube API: search goes through the
+  `WEB_REMIX` client on music.youtube.com, and audio formats are resolved through
+  the `ANDROID_VR` client on www.youtube.com, which returns direct audio URLs.
+  Stream URLs expire after a few hours and are resolved again on each play. This
+  route is unofficial and can break without notice when YouTube changes it.
 
 ## Verification
 
