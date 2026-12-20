@@ -7,9 +7,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSource.Factory
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -29,10 +29,24 @@ import kotlinx.coroutines.launch
 
 class SonoraPlaybackService : MediaSessionService() {
     @UnstableApi
-    private class ContentDataSourceFactory(
-        private val context: Context,
-    ) : Factory {
-        override fun createDataSource(): DataSource = ContentDataSource(context)
+    private class RoutingDataSourceFactory(
+        context: Context,
+    ) : DataSource.Factory {
+        private val delegate = DefaultDataSource.Factory(
+            context,
+            DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+                .setDefaultRequestProperties(
+                    mapOf("User-Agent" to STREAM_USER_AGENT),
+                ),
+        )
+
+        override fun createDataSource(): DataSource = delegate.createDataSource()
+
+        private companion object {
+            const val STREAM_USER_AGENT =
+                "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 14) gzip"
+        }
     }
 
     private lateinit var repository: LocalMusicRepository
@@ -69,7 +83,7 @@ class SonoraPlaybackService : MediaSessionService() {
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(ContentDataSourceFactory(this)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(RoutingDataSourceFactory(this)))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)

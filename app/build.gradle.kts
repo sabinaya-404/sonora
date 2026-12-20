@@ -43,6 +43,7 @@ kotlin {
 dependencies {
     implementation(project(":designsystem"))
     implementation(project(":core:model"))
+    implementation(project(":sources"))
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)

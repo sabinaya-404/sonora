@@ -5,12 +5,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import app.sonora.model.Track
 
-fun Track.toMediaItem(): MediaItem {
+fun Track.toMediaItem(mimeType: String? = null): MediaItem {
     val audioUri = audioUri ?: error("Track has no audio URI: $id")
     val uri = Uri.parse(audioUri)
     return MediaItem.Builder()
         .setMediaId(id)
         .setUri(uri)
+        .setMimeType(mimeType)
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)

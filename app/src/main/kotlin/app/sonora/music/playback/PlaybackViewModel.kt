@@ -9,6 +9,7 @@ import app.sonora.music.media.LocalMusicRepository
 import app.sonora.music.media.MediaStoreArtworkResolver
 import app.sonora.music.media.MediaStoreAudioTrackSource
 import app.sonora.music.media.MissingAudioPermissionException
+import app.sonora.sources.YouTubeMusicSource
 import app.sonora.model.Track
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PlaybackUiState(
     val tracks: List<Track> = emptyList(),
@@ -40,6 +42,7 @@ class PlaybackViewModel(
 ) : AndroidViewModel(application) {
     private val repository = LocalMusicRepository(MediaStoreAudioTrackSource(application))
     private val artworkResolver = MediaStoreArtworkResolver(application)
+    private val youTubeSource = YouTubeMusicSource()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _uiState = MutableStateFlow(PlaybackUiState())
@@ -81,6 +84,10 @@ class PlaybackViewModel(
     }
 
     fun playTrack(track: Track) {
+        if (track.id.startsWith("yt:")) {
+            playYouTubeTrack(track)
+            return
+        }
         val tracks = _uiState.value.tracks
         if (tracks.isEmpty()) {
             scan()
@@ -96,6 +103,26 @@ class PlaybackViewModel(
         controller.setMediaItems(tracks.map { it.toMediaItem() }, index, 0L)
         controller.prepare()
         controller.play()
+    }
+
+    private fun playYouTubeTrack(track: Track) {
+        val controller = mediaController
+        if (controller == null) {
+            _uiState.update { it.copy(errorMessage = "Playback is starting. Please try again.") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { youTubeSource.resolveAudioStream(track.id) }
+            }.onSuccess { stream ->
+                val playable = track.copy(audioUri = stream.url)
+                controller.setMediaItems(listOf(playable.toMediaItem(stream.mimeType)), 0, 0)
+                controller.prepare()
+                controller.play()
+            }.onFailure {
+                _uiState.update { it.copy(errorMessage = "Could not start playback. Please try again.") }
+            }
+        }
     }
 
     fun togglePlayback() {
