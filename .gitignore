@@ -1,0 +1,16 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+/build
+/app/build
+/designsystem/build
+/core/model/build
+/sources/build
+/captures
+.externalNativeBuild
+.cxx
+*.keystore
+*.jks
+keystore.properties
+.DS_Store
