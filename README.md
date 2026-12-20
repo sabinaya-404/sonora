@@ -5,8 +5,14 @@ full-bleed artwork, artwork-derived backgrounds, and a focused playback experien
 
 ## Status
 
-M2 foundation: Gradle build, module boundaries, design tokens, domain/provider contracts,
-and a minimal themed launcher. Local playback and the full interface are M3/M4.
+M3 local playback foundation: MediaStore discovery, Android 12+ media permissions,
+track metadata/artwork retrieval, Media3/ExoPlayer playback, a MediaSessionService,
+basic library/player controls, and queue/position persistence. The interface is a
+minimal functional library and mini-player; the full Apple Music-inspired visual
+interface is M4. Provider and addon support is not implemented.
+
+M2 foundation: Gradle build, module boundaries, design tokens, domain/provider
+contracts, and the initial themed launcher.
 
 ## Identity
 
@@ -39,16 +45,34 @@ Install the debug build on a connected device:
 
 ## Modules
 
-- `app`: Android shell, entry point, and composition root.
+- `app`: Android shell, MediaStore music library, Media3 playback service/controller,
+  and composition root.
 - `designsystem`: color, typography, shape, and theme foundation.
-- `core:model`: pure Kotlin domain models.
+- `core:model`: pure Kotlin domain models, queue logic, snapshot codec, and metadata mapping.
 - `sources`: provider contract only; no providers are implemented yet.
 
-The player and library modules are added in M3 when their first real implementation lands,
-rather than creating empty Gradle modules now.
+`app` depends on `core:model` for the playback domain and on `designsystem` for the UI.
 
-`app` currently depends on `designsystem` only; `core:model` and `sources` are contract/model
-modules that will be wired when playback/search implementation begins.
+## Playback notes
+
+- Local audio is read from `MediaStore.Audio.Media` on the I/O dispatcher, excluding
+  alarms, notifications, and ringtones. Android 13+ uses `READ_MEDIA_AUDIO`; older
+  devices use `READ_EXTERNAL_STORAGE` up to API 32. Notification permission is
+  requested for media notifications.
+- Playback uses ExoPlayer with a `ContentDataSource` for local content, a
+  `MediaSessionService` with foreground service type `mediaPlayback`, and Media3
+  notification/lock-screen controls. Queue and playback position are persisted in
+  DataStore and restored when the playback service starts.
+- The current UI is a list plus a mini player with play/pause, next/previous, and
+  seeking. Full artwork-rich browsing and the complete visual design are later work.
+
+## Verification
+
+The M3 implementation was checked with JVM unit tests, `:app:compileDebugKotlin`,
+`:app:lintDebug`, and `:app:assembleDebug`. No physical device or emulator was
+available in this session, so runtime playback, background service lifecycle,
+notifications, permissions, audio focus, Bluetooth, and media-store behavior were
+not physically verified.
 
 ## License
 
