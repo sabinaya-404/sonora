@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -230,6 +232,40 @@ internal fun LibraryTab(
                         )
                     }
                 }
+                if (albums.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "Albums",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                        )
+                    }
+                    items(albums.take(6).chunked(2), key = { pair -> "grid-${pair.first().first}" }) { pair ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            pair.forEach { (name, albumTracks) ->
+                                AlbumGridCard(
+                                    name = name,
+                                    artist = albumTracks.firstOrNull()?.artist.orEmpty(),
+                                    artworkUri = albumTracks.firstOrNull()?.artworkUri,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        sectionKey = name
+                                        section = SECTION_ALBUM_DETAIL
+                                    },
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
             SECTION_ARTISTS -> {
                 if (artists.isEmpty()) {
@@ -288,6 +324,47 @@ internal fun LibraryTab(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AlbumGridCard(
+    name: String,
+    artist: String,
+    artworkUri: String?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+    ) {
+        TrackArtwork(
+            artworkUri,
+            null,
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            cornerRadiusDp = 10,
+        )
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        if (artist.isNotBlank() && artist != "<unknown>") {
+            Text(
+                text = artist,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
