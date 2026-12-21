@@ -1,0 +1,4 @@
+Total Time played on this device(categorized)
+Backup Settings(excluding account settings)
+Multiple lyrics provider,
+Live artwork
