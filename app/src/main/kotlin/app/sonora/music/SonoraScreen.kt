@@ -167,6 +167,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
             if (selectedTab == TAB_HOME) {
                 HomeTab(
                     uiState = uiState,
+                    onRetryHome = viewModel::loadHomeTracks,
                     onMoodClick = { moodQuery ->
                         searchQuery = moodQuery
                         selectedTab = TAB_SEARCH
@@ -182,6 +183,10 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     onSearch = { viewModel.searchYouTube(searchQuery) },
+                    onClearSearch = {
+                        searchQuery = ""
+                        viewModel.searchYouTube("")
+                    },
                     onPlayTrack = viewModel::playTrack,
                     listState = searchListState,
                     contentPadding = innerPadding,
@@ -189,7 +194,17 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
             } else {
                 LibraryTab(
                     uiState = uiState,
-                    onRetry = viewModel::scan,
+                    onRetry = {
+                        if (AudioPermissions.hasAudioPermission(context)) {
+                            viewModel.scan()
+                        } else {
+                            val permissions = (
+                                AudioPermissions.requiredAudioPermissions() +
+                                    AudioPermissions.requiredNotificationPermissions()
+                                ).distinct()
+                            permissionLauncher.launch(permissions.toTypedArray())
+                        }
+                    },
                     onPlayTrack = viewModel::playTrack,
                     listState = libraryListState,
                     contentPadding = innerPadding,
@@ -478,6 +493,7 @@ private fun ChromeCircleButton(
 @Composable
 private fun HomeTab(
     uiState: PlaybackUiState,
+    onRetryHome: () -> Unit,
     onMoodClick: (String) -> Unit,
     onPlayTrack: (Track) -> Unit,
     listState: LazyListState,
@@ -586,12 +602,7 @@ private fun HomeTab(
             }
             uiState.homeErrorMessage != null -> {
                 item {
-                    Text(
-                        text = uiState.homeErrorMessage,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
+                    ErrorRow(message = uiState.homeErrorMessage, onRetry = onRetryHome)
                 }
             }
             uiState.homeTracks.isNotEmpty() -> {
@@ -726,6 +737,7 @@ private fun SearchTab(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onClearSearch: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -758,6 +770,18 @@ private fun SearchTab(
                         shape = RoundedCornerShape(12.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = onClearSearch) {
+                                    Text(
+                                        text = "✕",
+                                        modifier = Modifier.semantics {
+                                            contentDescription = "Clear search"
+                                        },
+                                    )
+                                }
+                            }
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.size(8.dp))
@@ -786,10 +810,14 @@ private fun SearchTab(
             }
         }
 
-        if (uiState.searchResults.isEmpty() && !uiState.isSearching) {
+        if (uiState.searchResults.isEmpty() && !uiState.isSearching && uiState.searchErrorMessage == null) {
             item {
                 Text(
-                    text = "Search millions of songs on YouTube Music.",
+                    text = if (uiState.hasSearched) {
+                        "No results found. Try different keywords."
+                    } else {
+                        "Search millions of songs on YouTube Music."
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp),

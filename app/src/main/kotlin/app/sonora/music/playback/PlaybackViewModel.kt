@@ -49,6 +49,7 @@ data class PlaybackUiState(
     val homeErrorMessage: String? = null,
     val searchResults: List<Track> = emptyList(),
     val isSearching: Boolean = false,
+    val hasSearched: Boolean = false,
     val searchErrorMessage: String? = null,
 )
 
@@ -164,6 +165,7 @@ class PlaybackViewModel(
                 it.copy(
                     searchResults = emptyList(),
                     isSearching = false,
+                    hasSearched = false,
                     searchErrorMessage = null,
                 )
             }
@@ -179,6 +181,7 @@ class PlaybackViewModel(
                     it.copy(
                         searchResults = page.results.map { result -> result.track },
                         isSearching = false,
+                        hasSearched = true,
                     )
                 }
             } catch (error: CancellationException) {
