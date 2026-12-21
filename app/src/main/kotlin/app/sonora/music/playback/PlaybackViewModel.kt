@@ -39,6 +39,9 @@ data class PlaybackUiState(
     val errorMessage: String? = null,
     val currentTrack: Track? = null,
     val isPlaying: Boolean = false,
+    val isBuffering: Boolean = false,
+    val isShuffleEnabled: Boolean = false,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val artwork: Bitmap? = null,
@@ -244,6 +247,7 @@ class PlaybackViewModel(
         playJob = null
         val queue = queueFor(track)
         val index = queue.indexOfFirst { queued -> queued.id == track.id }.coerceAtLeast(0)
+        Log.i("SonoraPlayback", "Play yt ${track.id} queue=${queue.size} index=$index")
         _uiState.update { it.copy(errorMessage = null, searchErrorMessage = null) }
         viewModelScope.launch { recentStore.record(track) }
         controller.setMediaItems(queue.map { queued -> queued.toQueueMediaItem() }, index, 0L)
@@ -280,6 +284,42 @@ class PlaybackViewModel(
 
     fun seekTo(positionMs: Long) {
         mediaController?.seekTo(positionMs.coerceAtLeast(0L))
+    }
+
+    fun toggleShuffle() {
+        val controller = mediaController ?: return
+        val enabled = !controller.shuffleModeEnabled
+        controller.shuffleModeEnabled = enabled
+        _uiState.update { it.copy(isShuffleEnabled = enabled) }
+    }
+
+    fun cycleRepeatMode() {
+        val controller = mediaController ?: return
+        val nextMode = when (controller.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+        controller.repeatMode = nextMode
+        _uiState.update { it.copy(repeatMode = nextMode) }
+    }
+
+    fun playNext(track: Track) {
+        val controller = mediaController
+        if (controller == null || controller.mediaItemCount == 0) {
+            playTrack(track)
+            return
+        }
+        controller.addMediaItem(controller.currentMediaItemIndex + 1, track.toQueueMediaItem())
+    }
+
+    fun addToQueue(track: Track) {
+        val controller = mediaController
+        if (controller == null || controller.mediaItemCount == 0) {
+            playTrack(track)
+            return
+        }
+        controller.addMediaItem(track.toQueueMediaItem())
     }
 
     fun setVolume(volume: Float) {
@@ -322,6 +362,9 @@ class PlaybackViewModel(
             it.copy(
                 currentTrack = track,
                 isPlaying = controller.isPlaying,
+                isBuffering = controller.playbackState == Player.STATE_BUFFERING,
+                isShuffleEnabled = controller.shuffleModeEnabled,
+                repeatMode = controller.repeatMode,
                 positionMs = controller.currentPosition.coerceAtLeast(0L),
                 durationMs = controller.duration
                     .takeIf { it != C.TIME_UNSET }

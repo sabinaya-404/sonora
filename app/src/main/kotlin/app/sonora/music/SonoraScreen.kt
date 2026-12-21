@@ -38,6 +38,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -131,6 +134,9 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 track = currentTrack,
                 artwork = uiState.artwork,
                 isPlaying = uiState.isPlaying,
+                isBuffering = uiState.isBuffering,
+                isShuffleEnabled = uiState.isShuffleEnabled,
+                repeatMode = uiState.repeatMode,
                 positionMs = uiState.positionMs,
                 durationMs = uiState.durationMs,
                 volume = uiState.volume,
@@ -140,6 +146,8 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 onPrevious = viewModel::previous,
                 onSeek = viewModel::seekTo,
                 onVolumeChange = viewModel::setVolume,
+                onToggleShuffle = viewModel::toggleShuffle,
+                onCycleRepeat = viewModel::cycleRepeatMode,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -169,6 +177,8 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 HomeTab(
                     uiState = uiState,
                     onRetryHome = viewModel::loadHomeTracks,
+                    onPlayNext = viewModel::playNext,
+                    onAddToQueue = viewModel::addToQueue,
                     onMoodClick = { moodQuery ->
                         searchQuery = moodQuery
                         selectedTab = TAB_SEARCH
@@ -188,6 +198,8 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         searchQuery = ""
                         viewModel.searchYouTube("")
                     },
+                    onPlayNext = viewModel::playNext,
+                    onAddToQueue = viewModel::addToQueue,
                     onPlayTrack = viewModel::playTrack,
                     listState = searchListState,
                     contentPadding = innerPadding,
@@ -206,6 +218,8 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                             permissionLauncher.launch(permissions.toTypedArray())
                         }
                     },
+                    onPlayNext = viewModel::playNext,
+                    onAddToQueue = viewModel::addToQueue,
                     onPlayTrack = viewModel::playTrack,
                     listState = libraryListState,
                     contentPadding = innerPadding,
@@ -495,6 +509,8 @@ private fun ChromeCircleButton(
 private fun HomeTab(
     uiState: PlaybackUiState,
     onRetryHome: () -> Unit,
+    onPlayNext: (Track) -> Unit,
+    onAddToQueue: (Track) -> Unit,
     onMoodClick: (String) -> Unit,
     onPlayTrack: (Track) -> Unit,
     listState: LazyListState,
@@ -571,7 +587,14 @@ private fun HomeTab(
                         TrackArtwork(track.artworkUri, null, Modifier.size(48.dp))
                     },
                     trailingContent = {
-                        Text(text = formatDuration(track.durationMs))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = formatDuration(track.durationMs))
+                            TrackOverflowMenu(
+                                track = track,
+                                onPlayNext = onPlayNext,
+                                onAddToQueue = onAddToQueue,
+                            )
+                        }
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier
@@ -657,6 +680,8 @@ private fun HomeTab(
 private fun LibraryTab(
     uiState: PlaybackUiState,
     onRetry: () -> Unit,
+    onPlayNext: (Track) -> Unit,
+    onAddToQueue: (Track) -> Unit,
     onPlayTrack: (Track) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -721,7 +746,14 @@ private fun LibraryTab(
                     )
                 },
                 trailingContent = {
-                    Text(text = formatDuration(track.durationMs))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = formatDuration(track.durationMs))
+                        TrackOverflowMenu(
+                            track = track,
+                            onPlayNext = onPlayNext,
+                            onAddToQueue = onAddToQueue,
+                        )
+                    }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier
@@ -739,6 +771,8 @@ private fun SearchTab(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onClearSearch: () -> Unit,
+    onPlayNext: (Track) -> Unit,
+    onAddToQueue: (Track) -> Unit,
     onPlayTrack: (Track) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -845,7 +879,14 @@ private fun SearchTab(
                 },
                 leadingContent = { TrackArtwork(track.artworkUri, null, Modifier.size(48.dp)) },
                 trailingContent = {
-                    Text(text = formatDuration(track.durationMs))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = formatDuration(track.durationMs))
+                        TrackOverflowMenu(
+                            track = track,
+                            onPlayNext = onPlayNext,
+                            onAddToQueue = onAddToQueue,
+                        )
+                    }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier
@@ -861,6 +902,9 @@ private fun FullPlayerScreen(
     track: Track,
     artwork: Bitmap?,
     isPlaying: Boolean,
+    isBuffering: Boolean,
+    isShuffleEnabled: Boolean,
+    repeatMode: Int,
     positionMs: Long,
     durationMs: Long,
     volume: Float,
@@ -870,6 +914,8 @@ private fun FullPlayerScreen(
     onPrevious: () -> Unit,
     onSeek: (Long) -> Unit,
     onVolumeChange: (Float) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
@@ -952,7 +998,12 @@ private fun FullPlayerScreen(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (isPlaying) {
+                    if (isBuffering) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            modifier = Modifier.size(36.dp),
+                        )
+                    } else if (isPlaying) {
                         PauseGlyph(color = Color.White, modifier = Modifier.size(36.dp))
                     } else {
                         PlayGlyph(color = Color.White, modifier = Modifier.size(36.dp))
@@ -966,6 +1017,57 @@ private fun FullPlayerScreen(
                             .size(28.dp)
                             .semantics { contentDescription = "Next" },
                     )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                IconButton(onClick = onToggleShuffle) {
+                    ShuffleGlyph(
+                        color = if (isShuffleEnabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            Color.White.copy(alpha = 0.55f)
+                        },
+                        modifier = Modifier.semantics {
+                            contentDescription = if (isShuffleEnabled) {
+                                "Shuffle on"
+                            } else {
+                                "Shuffle off"
+                            }
+                        },
+                    )
+                }
+                Box(contentAlignment = Alignment.TopEnd) {
+                    IconButton(onClick = onCycleRepeat) {
+                        RepeatGlyph(
+                            color = if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.White.copy(alpha = 0.55f)
+                            },
+                            modifier = Modifier.semantics {
+                                contentDescription = when (repeatMode) {
+                                    androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat all"
+                                    androidx.media3.common.Player.REPEAT_MODE_ONE -> "Repeat one"
+                                    else -> "Repeat off"
+                                }
+                            },
+                        )
+                    }
+                    if (repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) {
+                        Text(
+                            text = "1",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(end = 10.dp, top = 6.dp),
+                        )
+                    }
                 }
             }
 
@@ -1206,6 +1308,41 @@ private fun upscaleArtworkUrl(url: String): String {
             .replace("/default.jpg", "/maxresdefault.jpg")
     }
     return Regex("""=[ws]\d+(?:-h\d+)?""").replaceFirst(url, "=w1080-h1080")
+}
+
+@Composable
+private fun TrackOverflowMenu(
+    track: Track,
+    onPlayNext: (Track) -> Unit,
+    onAddToQueue: (Track) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Text(
+                text = "•••",
+                modifier = Modifier.semantics {
+                    contentDescription = "More actions for ${track.title}"
+                },
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Play Next") },
+                onClick = {
+                    expanded = false
+                    onPlayNext(track)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Add to Queue") },
+                onClick = {
+                    expanded = false
+                    onAddToQueue(track)
+                },
+            )
+        }
+    }
 }
 
 @Composable

@@ -156,6 +156,74 @@ fun PreviousGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun ShuffleGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val top = Path().apply {
+            moveTo(size.width * 0.1f, size.height * 0.32f)
+            cubicTo(
+                size.width * 0.45f, size.height * 0.32f,
+                size.width * 0.55f, size.height * 0.68f,
+                size.width * 0.82f, size.height * 0.68f,
+            )
+        }
+        val bottom = Path().apply {
+            moveTo(size.width * 0.1f, size.height * 0.68f)
+            cubicTo(
+                size.width * 0.45f, size.height * 0.68f,
+                size.width * 0.55f, size.height * 0.32f,
+                size.width * 0.82f, size.height * 0.32f,
+            )
+        }
+        drawPath(top, color, style = stroke)
+        drawPath(bottom, color, style = stroke)
+        val arrowTop = Path().apply {
+            moveTo(size.width * 0.68f, size.height * 0.56f)
+            lineTo(size.width * 0.84f, size.height * 0.68f)
+            lineTo(size.width * 0.68f, size.height * 0.8f)
+        }
+        val arrowBottom = Path().apply {
+            moveTo(size.width * 0.68f, size.height * 0.2f)
+            lineTo(size.width * 0.84f, size.height * 0.32f)
+            lineTo(size.width * 0.68f, size.height * 0.44f)
+        }
+        drawPath(arrowTop, color, style = stroke)
+        drawPath(arrowBottom, color, style = stroke)
+    }
+}
+
+@Composable
+fun RepeatGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val top = Path().apply {
+            moveTo(size.width * 0.28f, size.height * 0.34f)
+            lineTo(size.width * 0.72f, size.height * 0.34f)
+            lineTo(size.width * 0.72f, size.height * 0.52f)
+        }
+        val bottom = Path().apply {
+            moveTo(size.width * 0.72f, size.height * 0.66f)
+            lineTo(size.width * 0.28f, size.height * 0.66f)
+            lineTo(size.width * 0.28f, size.height * 0.48f)
+        }
+        drawPath(top, color, style = stroke)
+        drawPath(bottom, color, style = stroke)
+        val arrowTop = Path().apply {
+            moveTo(size.width * 0.6f, size.height * 0.24f)
+            lineTo(size.width * 0.74f, size.height * 0.36f)
+            lineTo(size.width * 0.6f, size.height * 0.48f)
+        }
+        val arrowBottom = Path().apply {
+            moveTo(size.width * 0.4f, size.height * 0.52f)
+            lineTo(size.width * 0.26f, size.height * 0.64f)
+            lineTo(size.width * 0.4f, size.height * 0.76f)
+        }
+        drawPath(arrowTop, color, style = stroke)
+        drawPath(arrowBottom, color, style = stroke)
+    }
+}
+
+@Composable
 fun SpeakerGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(20.dp)) {
         val stroke = 1.8.dp.toPx()
