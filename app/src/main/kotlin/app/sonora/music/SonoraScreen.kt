@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -166,6 +167,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -192,6 +194,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     NavPill(
                         selectedTab = selectedTab,
                         onSelect = { selectedTab = it },
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
                 }
             }
@@ -204,8 +207,13 @@ private val ChromeSelectedColor = Color(0xFF2C2C2E)
 private val ChromeBorderColor = Color(0x1FFFFFFF)
 
 @Composable
-private fun NavPill(selectedTab: Int, onSelect: (Int) -> Unit) {
+private fun NavPill(
+    selectedTab: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
+        modifier = modifier,
         shape = CircleShape,
         color = ChromeColor,
         border = BorderStroke(1.dp, ChromeBorderColor),
