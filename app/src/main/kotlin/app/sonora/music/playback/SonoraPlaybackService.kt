@@ -127,18 +127,25 @@ class SonoraPlaybackService : MediaSessionService() {
         val snapshot = snapshotStore.snapshot.first() ?: return
         if (snapshot.mediaIds.isEmpty()) return
 
-        val tracks = repository.load(snapshot.mediaIds)
+        val tracks = snapshot.tracks.takeIf { it.isNotEmpty() }
+            ?: repository.load(snapshot.mediaIds)
         if (tracks.isEmpty()) return
 
         val currentId = snapshot.mediaIds.getOrNull(snapshot.currentIndex)
         val index = tracks.indexOfFirst { track -> track.id == currentId }
-            .takeIf { it >= 0 } ?: 0
-        val position = snapshot.positionMs
-            .coerceAtMost(tracks[index].durationMs)
-            .coerceAtLeast(0L)
+            .takeIf { it >= 0 }
+            ?: snapshot.currentIndex.coerceIn(0, tracks.lastIndex)
+        val duration = tracks[index].durationMs
+        val position = if (duration > 0L) {
+            snapshot.positionMs.coerceAtMost(duration).coerceAtLeast(0L)
+        } else {
+            snapshot.positionMs.coerceAtLeast(0L)
+        }
 
         if (currentPlayer.mediaItemCount > 0) return
-        currentPlayer.setMediaItems(tracks.map { it.toMediaItem() }, index, position)
+        currentPlayer.shuffleModeEnabled = snapshot.shuffleModeEnabled
+        currentPlayer.repeatMode = snapshot.repeatMode
+        currentPlayer.setMediaItems(tracks.map { it.toQueueMediaItem() }, index, position)
         currentPlayer.prepare()
     }
 
@@ -149,13 +156,24 @@ class SonoraPlaybackService : MediaSessionService() {
 
     private fun captureSnapshot(): PlaybackSnapshot? {
         val currentPlayer = player ?: return null
-        val mediaIds = (0 until currentPlayer.mediaItemCount)
-            .map { index -> currentPlayer.getMediaItemAt(index).mediaId }
-        if (mediaIds.isEmpty()) return null
+        if (currentPlayer.mediaItemCount == 0) return null
+        val currentIndex = currentPlayer.currentMediaItemIndex.coerceAtLeast(0)
+        val currentDuration = currentPlayer.duration
+            .takeIf { duration -> duration != C.TIME_UNSET }
+            ?.coerceAtLeast(0L)
+            ?: 0L
+        val tracks = (0 until currentPlayer.mediaItemCount).map { index ->
+            currentPlayer.getMediaItemAt(index).toTrack(
+                if (index == currentIndex) currentDuration else 0L,
+            )
+        }
         return PlaybackSnapshot(
-            mediaIds = mediaIds,
-            currentIndex = currentPlayer.currentMediaItemIndex.coerceAtLeast(0),
+            mediaIds = tracks.map { track -> track.id },
+            currentIndex = currentIndex,
             positionMs = currentPlayer.currentPosition.coerceAtLeast(0L),
+            tracks = tracks,
+            shuffleModeEnabled = currentPlayer.shuffleModeEnabled,
+            repeatMode = currentPlayer.repeatMode,
         )
     }
 }

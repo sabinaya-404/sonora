@@ -67,4 +67,54 @@ class PlaybackSnapshotCodecTest {
         assertEquals(snapshot, PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot)))
         assertTrue(PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot)) != null)
     }
+
+    @Test
+    fun `round-trips tracks metadata shuffle and repeat`() {
+        val remote = Track(
+            id = "yt:abc123XYZ_-",
+            title = "A/B=C\nLine",
+            artist = "Someone Ü",
+            album = null,
+            artworkUri = "https://i.ytimg.com/vi/abc123XYZ_-/hqdefault.jpg",
+            durationMs = 213_000L,
+            audioUri = "ytstream://abc123XYZ_-",
+        )
+        val local = Track(
+            id = "local:42",
+            title = "Local",
+            artist = "Artist",
+            album = "Alb",
+            artworkUri = null,
+            durationMs = 184_000L,
+            trackNumber = 3,
+            discNumber = 1,
+            audioUri = "content://media/external/audio/media/42",
+        )
+        val snapshot = PlaybackSnapshot(
+            mediaIds = listOf(remote.id, local.id),
+            currentIndex = 0,
+            positionMs = 1_500L,
+            tracks = listOf(remote, local),
+            shuffleModeEnabled = true,
+            repeatMode = 2,
+        )
+
+        assertEquals(snapshot, PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot)))
+    }
+
+    @Test
+    fun `decodes legacy version 1 payload`() {
+        val legacy = """
+            version=1
+            count=1
+            currentIndex=0
+            positionMs=500
+            id.0=local:1
+        """.trimIndent()
+
+        assertEquals(
+            PlaybackSnapshot(mediaIds = listOf("local:1"), currentIndex = 0, positionMs = 500L),
+            PlaybackSnapshotCodec.decode(legacy),
+        )
+    }
 }
