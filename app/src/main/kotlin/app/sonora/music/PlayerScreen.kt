@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -57,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,7 +80,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sonora.model.Track
@@ -182,7 +186,11 @@ internal fun FullPlayerScreen(
         }
     }
 
-    BoxWithConstraints(modifier = modifier) {
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    BoxWithConstraints(
+        modifier = modifier
+            .offset { IntOffset(0, dragOffset.roundToInt()) },
+    ) {
         val artworkHeight = maxWidth - 48.dp
         val artworkSpacer = (maxHeight - artworkHeight - 380.dp).coerceIn(0.dp, 200.dp)
         Box(
@@ -206,7 +214,22 @@ internal fun FullPlayerScreen(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(onClose) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dragAmount ->
+                                if (dragAmount > 0f || dragOffset > 0f) {
+                                    dragOffset = (dragOffset + dragAmount).coerceAtLeast(0f)
+                                    change.consume()
+                                }
+                            },
+                            onDragEnd = {
+                                if (dragOffset > 150.dp.toPx()) onClose() else dragOffset = 0f
+                            },
+                            onDragCancel = { dragOffset = 0f },
+                        )
+                    },
             ) {
                 IconButton(onClick = onClose) {
                     ChevronDownGlyph(
