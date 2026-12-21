@@ -17,8 +17,8 @@ android {
 
     buildTypes {
         release {
-            // R8/ProGuard is enabled in M7 once the playback and feature surface is stable.
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
