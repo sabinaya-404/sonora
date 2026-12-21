@@ -24,6 +24,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 class SonoraPlaybackService : MediaSessionService() {
     @UnstableApi
@@ -37,6 +39,7 @@ class SonoraPlaybackService : MediaSessionService() {
 
     private lateinit var repository: LocalMusicRepository
     private lateinit var snapshotStore: PlaybackSnapshotStore
+    private lateinit var snapshotWriter: SnapshotWriter
 
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
@@ -66,6 +69,7 @@ class SonoraPlaybackService : MediaSessionService() {
         val appContext = applicationContext
         repository = LocalMusicRepository(MediaStoreAudioTrackSource(appContext))
         snapshotStore = PlaybackSnapshotStore.create(appContext)
+        snapshotWriter = SnapshotWriter { snapshot -> snapshotStore.save(snapshot) }
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -117,7 +121,14 @@ class SonoraPlaybackService : MediaSessionService() {
         playerToRelease?.release()
         scope.cancel()
         if (snapshot != null) {
-            CoroutineScope(Dispatchers.IO).launch { snapshotStore.save(snapshot) }
+            // Bounded, best-effort final write: one small preferences edit, and
+            // the writer skips it when nothing changed. Periodic saves remain the
+            // primary process-death safety net.
+            runBlocking {
+                withContext(Dispatchers.IO) {
+                    runCatching { snapshotWriter.save(snapshot) }
+                }
+            }
         }
         super.onDestroy()
     }
@@ -151,7 +162,7 @@ class SonoraPlaybackService : MediaSessionService() {
 
     private suspend fun saveSnapshot() {
         val snapshot = captureSnapshot() ?: return
-        snapshotStore.save(snapshot)
+        snapshotWriter.save(snapshot)
     }
 
     private fun captureSnapshot(): PlaybackSnapshot? {
