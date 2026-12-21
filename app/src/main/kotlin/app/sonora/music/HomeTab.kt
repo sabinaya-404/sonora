@@ -119,12 +119,13 @@ internal fun HomeTab(
                 text = "Home",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+                modifier = feedItemEnter().padding(top = 8.dp, bottom = 12.dp),
             )
         }
 
         item {
             LazyRow(
+                modifier = feedItemEnter(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(end = 8.dp),
             ) {
@@ -166,11 +167,12 @@ internal fun HomeTab(
                     text = "Top Picks for You",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                    modifier = feedItemEnter().padding(top = 12.dp, bottom = 8.dp),
                 )
             }
             item {
                 LazyRow(
+                    modifier = feedItemEnter(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(end = 8.dp),
                 ) {
@@ -191,21 +193,25 @@ internal fun HomeTab(
                     text = "Recents",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                    modifier = feedItemEnter().padding(top = 20.dp, bottom = 8.dp),
                 )
             }
             items(
                 uiState.recents.take(6).chunked(2),
                 key = { pair -> pair.first().id },
             ) { pair ->
-                HomePairRow(tracks = pair, onPlayTrack = onPlayTrack)
+                Box(modifier = feedItemEnter()) {
+                    HomePairRow(tracks = pair, onPlayTrack = onPlayTrack)
+                }
             }
         }
 
         when {
             uiState.isLoadingHome && uiState.homeSections.isEmpty() -> {
                 item {
-                    LoadingHomeCards()
+                    Box(modifier = feedItemEnter()) {
+                        LoadingHomeCards()
+                    }
                 }
             }
             uiState.homeSections.isEmpty() && uiState.homeErrorMessage != null -> {
@@ -220,13 +226,14 @@ internal fun HomeTab(
                             text = section.title,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                            modifier = feedItemEnter().padding(top = 20.dp, bottom = 8.dp),
                         )
                     }
                     when (section.layout) {
                         HomeSectionLayout.CARDS -> {
                             item {
                                 LazyRow(
+                                    modifier = feedItemEnter(),
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                     contentPadding = PaddingValues(end = 8.dp),
                                 ) {
@@ -241,7 +248,9 @@ internal fun HomeTab(
                                 section.tracks.chunked(2),
                                 key = { pair -> pair.first().id },
                             ) { pair ->
-                                HomePairRow(tracks = pair, onPlayTrack = onPlayTrack)
+                                Box(modifier = feedItemEnter()) {
+                                    HomePairRow(tracks = pair, onPlayTrack = onPlayTrack)
+                                }
                             }
                         }
                     }

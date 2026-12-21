@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -51,6 +52,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -139,6 +141,17 @@ internal fun TrackArtwork(
         }
     }
 }
+
+/** Fade-and-settle entrance for lazy list items, applied to each item's root modifier. */
+@Composable
+internal fun LazyItemScope.feedItemEnter(): Modifier = Modifier.animateItem(
+    fadeInSpec = tween(durationMillis = 320),
+    placementSpec = spring(
+        dampingRatio = 0.9f,
+        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+    ),
+    fadeOutSpec = tween(durationMillis = 160),
+)
 
 @Composable
 internal fun ShimmerBox(
