@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
@@ -75,8 +77,19 @@ import app.sonora.music.playback.PlaybackUiState
 import app.sonora.music.playback.PlaybackViewModel
 import coil.compose.AsyncImage
 
-private const val TAB_LIBRARY = 0
-private const val TAB_SEARCH = 1
+private const val TAB_HOME = 0
+private const val TAB_LIBRARY = 1
+private const val TAB_SEARCH = 2
+
+private val MOODS = listOf(
+    "Sleep" to "sleep music",
+    "Relax" to "relaxing music",
+    "Sad" to "sad songs",
+    "Romance" to "romantic songs",
+    "Energize" to "workout music",
+    "Focus" to "focus music",
+    "Happy" to "feel good music",
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +97,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedTab by rememberSaveable { mutableStateOf(TAB_LIBRARY) }
+    var selectedTab by rememberSaveable { mutableStateOf(TAB_HOME) }
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -94,6 +107,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
     }
 
     LaunchedEffect(Unit) {
+        viewModel.loadHomeTracks()
         val permissions = (
             AudioPermissions.requiredAudioPermissions() +
                 AudioPermissions.requiredNotificationPermissions()
@@ -131,9 +145,14 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
         return
     }
 
+    val homeListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
-    val activeListState = if (selectedTab == TAB_SEARCH) searchListState else libraryListState
+    val activeListState = when (selectedTab) {
+        TAB_SEARCH -> searchListState
+        TAB_LIBRARY -> libraryListState
+        else -> homeListState
+    }
     val collapsed by remember(activeListState) {
         derivedStateOf {
             activeListState.firstVisibleItemIndex > 0 ||
@@ -143,7 +162,19 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            if (selectedTab == TAB_SEARCH) {
+            if (selectedTab == TAB_HOME) {
+                HomeTab(
+                    uiState = uiState,
+                    onMoodClick = { moodQuery ->
+                        searchQuery = moodQuery
+                        selectedTab = TAB_SEARCH
+                        viewModel.searchYouTube(moodQuery)
+                    },
+                    onPlayTrack = viewModel::playTrack,
+                    listState = homeListState,
+                    contentPadding = innerPadding,
+                )
+            } else if (selectedTab == TAB_SEARCH) {
                 SearchTab(
                     uiState = uiState,
                     query = searchQuery,
@@ -178,7 +209,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         isPlaying = uiState.isPlaying,
                         onOpen = { showFullPlayer = true },
                         onToggle = viewModel::togglePlayback,
-                        onLibrary = { selectedTab = TAB_LIBRARY },
+                        onHome = { selectedTab = TAB_HOME },
                         onSearch = { selectedTab = TAB_SEARCH },
                     )
                 } else {
@@ -225,14 +256,22 @@ private fun NavPill(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NavPillItem(
+                selected = selectedTab == TAB_HOME,
+                label = "Home",
+                onClick = { onSelect(TAB_HOME) },
+                modifier = Modifier.weight(1f),
+            ) { color -> HomeGlyph(color) }
+            NavPillItem(
                 selected = selectedTab == TAB_LIBRARY,
                 label = "Library",
                 onClick = { onSelect(TAB_LIBRARY) },
+                modifier = Modifier.weight(1f),
             ) { color -> NoteGlyph(color) }
             NavPillItem(
                 selected = selectedTab == TAB_SEARCH,
                 label = "Search",
                 onClick = { onSelect(TAB_SEARCH) },
+                modifier = Modifier.weight(1f),
             ) { color -> SearchGlyph(color) }
         }
     }
@@ -243,6 +282,7 @@ private fun NavPillItem(
     selected: Boolean,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     icon: @Composable (Color) -> Unit,
 ) {
     val iconColor = if (selected) {
@@ -251,8 +291,7 @@ private fun NavPillItem(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     Box(
-        modifier = Modifier
-            .width(96.dp)
+        modifier = modifier
             .height(44.dp)
             .clip(CircleShape)
             .background(if (selected) ChromeSelectedColor else Color.Transparent)
@@ -332,7 +371,7 @@ private fun CollapsedChrome(
     isPlaying: Boolean,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
-    onLibrary: () -> Unit,
+    onHome: () -> Unit,
     onSearch: () -> Unit,
 ) {
     Row(
@@ -340,7 +379,7 @@ private fun CollapsedChrome(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ChromeCircleButton(label = "Library", onClick = onLibrary) { color ->
+        ChromeCircleButton(label = "Home", onClick = onHome) { color ->
             HomeGlyph(color)
         }
         Surface(
@@ -421,6 +460,170 @@ private fun ChromeCircleButton(
             contentAlignment = Alignment.Center,
         ) {
             content(MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun HomeTab(
+    uiState: PlaybackUiState,
+    onMoodClick: (String) -> Unit,
+    onPlayTrack: (Track) -> Unit,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 180.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        item {
+            Text(
+                text = "Home",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+            )
+        }
+
+        item {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(end = 8.dp),
+            ) {
+                items(MOODS, key = { mood -> mood.first }) { (label, query) ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onMoodClick(query) },
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (uiState.recents.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Recents",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                )
+            }
+            items(uiState.recents.take(5), key = { track -> track.id }) { track ->
+                ListItem(
+                    headlineContent = {
+                        Text(
+                            text = track.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = listOfNotNull(track.artist, track.album)
+                                .joinToString(" • "),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    leadingContent = {
+                        TrackArtwork(track.artworkUri, null, Modifier.size(48.dp))
+                    },
+                    trailingContent = {
+                        Text(text = formatDuration(track.durationMs))
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPlayTrack(track) },
+                )
+            }
+        }
+
+        item {
+            Text(
+                text = "Trending on YouTube Music",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+            )
+        }
+
+        when {
+            uiState.isLoadingHome -> {
+                item {
+                    Text(
+                        text = "Loading trending songs…",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                }
+            }
+            uiState.homeErrorMessage != null -> {
+                item {
+                    Text(
+                        text = uiState.homeErrorMessage,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                }
+            }
+            uiState.homeTracks.isNotEmpty() -> {
+                item {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(end = 8.dp),
+                    ) {
+                        items(uiState.homeTracks, key = { track -> track.id }) { track ->
+                            Column(
+                                modifier = Modifier
+                                    .width(160.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onPlayTrack(track) },
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                TrackArtwork(
+                                    track.artworkUri,
+                                    null,
+                                    Modifier
+                                        .width(160.dp)
+                                        .aspectRatio(1f),
+                                )
+                                Text(
+                                    text = track.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = listOfNotNull(track.artist, track.album)
+                                        .joinToString(" • "),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

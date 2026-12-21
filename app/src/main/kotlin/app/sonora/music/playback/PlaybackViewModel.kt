@@ -41,6 +41,9 @@ data class PlaybackUiState(
     val artwork: Bitmap? = null,
     val volume: Float = 1f,
     val recents: List<Track> = emptyList(),
+    val homeTracks: List<Track> = emptyList(),
+    val isLoadingHome: Boolean = false,
+    val homeErrorMessage: String? = null,
     val searchResults: List<Track> = emptyList(),
     val isSearching: Boolean = false,
     val searchErrorMessage: String? = null,
@@ -114,6 +117,31 @@ class PlaybackViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    fun loadHomeTracks() {
+        if (_uiState.value.homeTracks.isNotEmpty() || _uiState.value.isLoadingHome) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingHome = true, homeErrorMessage = null) }
+            runCatching {
+                withContext(Dispatchers.IO) { youTubeSource.search(HOME_QUERY, 12) }
+            }.onSuccess { page ->
+                _uiState.update {
+                    it.copy(
+                        homeTracks = page.results.map { result -> result.track },
+                        isLoadingHome = false,
+                    )
+                }
+            }.onFailure { error ->
+                Log.w("SonoraPlayback", "Home load failed", error)
+                _uiState.update {
+                    it.copy(
+                        isLoadingHome = false,
+                        homeErrorMessage = "Could not load trending songs.",
+                    )
+                }
+            }
         }
     }
 
@@ -231,6 +259,10 @@ class PlaybackViewModel(
         mediaController = null
         scope.cancel()
         super.onCleared()
+    }
+
+    private companion object {
+        const val HOME_QUERY = "top hits 2026"
     }
 
     private fun connect() {
