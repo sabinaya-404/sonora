@@ -96,6 +96,7 @@ internal fun TrackArtwork(
     artworkBitmap: Bitmap?,
     modifier: Modifier,
     cornerRadiusDp: Int = 6,
+    upscale: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -105,10 +106,16 @@ internal fun TrackArtwork(
     ) {
         when {
             artworkUri != null && artworkUri.startsWith("http") -> {
+                var useOriginal by remember(artworkUri) { mutableStateOf(false) }
                 AsyncImage(
-                    model = artworkUri,
+                    model = if (upscale && !useOriginal) {
+                        upscaleArtworkUrl(artworkUri)
+                    } else {
+                        artworkUri
+                    },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    onError = { useOriginal = true },
                     modifier = Modifier.fillMaxSize(),
                 )
             }

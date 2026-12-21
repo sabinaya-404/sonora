@@ -239,7 +239,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         onAddToQueue = viewModel::addToQueue,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding),
+                            .padding(bottom = innerPadding.calculateBottomPadding()),
                     )
                 }
             }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -195,6 +196,7 @@ internal fun FullPlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(top = 8.dp, bottom = 20.dp),
@@ -225,6 +227,7 @@ internal fun FullPlayerScreen(
                     .aspectRatio(1f)
                     .padding(top = 8.dp),
                 cornerRadiusDp = 10,
+                upscale = true,
             )
 
             Spacer(Modifier.height(24.dp))
@@ -493,14 +496,16 @@ private fun SeekSlider(
                         .background(trackColor),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = (maxWidth * fraction - thumbSize / 2).coerceIn(0.dp, maxWidth - thumbSize))
-                    .size(thumbSize)
-                    .clip(CircleShape)
-                    .background(trackColor),
-            )
+            if (dragFraction != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = (maxWidth * fraction - thumbSize / 2).coerceIn(0.dp, maxWidth - thumbSize))
+                        .size(thumbSize)
+                        .clip(CircleShape)
+                        .background(trackColor),
+                )
+            }
         }
         Spacer(Modifier.size(8.dp))
         Text(
