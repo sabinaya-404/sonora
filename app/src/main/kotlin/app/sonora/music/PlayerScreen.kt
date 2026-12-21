@@ -222,16 +222,6 @@ internal fun FullPlayerScreen(
                         .background(Color.White.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    StarGlyph(color = Color.White, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.size(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center,
-                ) {
                     TrackOverflowMenu(
                         track = track,
                         onPlayNext = onPlayNext,

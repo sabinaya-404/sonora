@@ -152,26 +152,6 @@ fun PreviousGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun StarGlyph(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(22.dp)) {
-        val path = Path()
-        val centerX = size.width / 2f
-        val centerY = size.height / 2f
-        val outer = size.width * 0.46f
-        val inner = outer * 0.45f
-        for (index in 0 until 10) {
-            val radius = if (index % 2 == 0) outer else inner
-            val angle = Math.toRadians((-90 + index * 36).toDouble())
-            val x = centerX + (radius * Math.cos(angle)).toFloat()
-            val y = centerY + (radius * Math.sin(angle)).toFloat()
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-        drawPath(path, color)
-    }
-}
-
-@Composable
 fun ShuffleGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
