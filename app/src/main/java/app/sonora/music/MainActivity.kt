@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.runtime.CompositionLocalProvider
 import app.sonora.designsystem.SonoraTheme
 
 class MainActivity : ComponentActivity() {
@@ -16,8 +18,11 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         setContent {
-            SonoraTheme {
-                SonoraApp()
+            val overscrollFactory = rememberIosOverscrollFactory()
+            CompositionLocalProvider(LocalOverscrollFactory provides overscrollFactory) {
+                SonoraTheme {
+                    SonoraApp()
+                }
             }
         }
     }
