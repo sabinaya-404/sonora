@@ -1,5 +1,6 @@
 package app.sonora.music.playback
 
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.DataSpec
@@ -15,6 +16,7 @@ import java.io.IOException
  * retrying resolution once when the stream URL has expired (HTTP 403).
  * All other schemes delegate unchanged.
  */
+@UnstableApi
 class ResolvingDataSource(
     private val delegate: DataSource,
     private val httpFactory: DefaultHttpDataSource.Factory,
@@ -66,6 +68,7 @@ class ResolvingDataSource(
         private const val MAX_ATTEMPTS = 2
         private const val TIMEOUT_MS = 15_000
 
+        @UnstableApi
         fun createFactory(context: android.content.Context): DataSource.Factory {
             val httpFactory = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)

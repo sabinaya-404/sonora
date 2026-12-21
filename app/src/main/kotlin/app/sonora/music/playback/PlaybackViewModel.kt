@@ -128,6 +128,7 @@ class PlaybackViewModel(
                     }
                 }
                 .onFailure { error ->
+                    if (pendingTrack?.id?.startsWith("yt:") != true) pendingTrack = null
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -270,6 +271,7 @@ class PlaybackViewModel(
         val index = tracks.indexOfFirst { it.id == track.id }
         val controller = mediaController
         if (index < 0) {
+            if (pendingTrack?.id == track.id) pendingTrack = null
             _uiState.update {
                 it.copy(errorMessage = "That file is no longer in your library.")
             }
@@ -385,6 +387,7 @@ class PlaybackViewModel(
     }
 
     override fun onCleared() {
+        mediaController?.removeListener(playerListener)
         mediaController?.release()
         mediaController = null
         scope.cancel()
@@ -399,6 +402,10 @@ class PlaybackViewModel(
             val controller = try {
                 future.get()
             } catch (_: Exception) {
+                return@addListener
+            }
+            if (!scope.isActive) {
+                controller.release()
                 return@addListener
             }
             mediaController = controller
@@ -451,7 +458,9 @@ class PlaybackViewModel(
                 } else {
                     artworkResolver.resolve(track)
                 }
-                _uiState.update { it.copy(artwork = artwork) }
+                if (artworkTrackId == trackId) {
+                    _uiState.update { it.copy(artwork = artwork) }
+                }
             }
         }
     }
