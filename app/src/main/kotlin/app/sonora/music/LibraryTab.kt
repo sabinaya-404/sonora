@@ -1,88 +1,61 @@
 package app.sonora.music
 
-import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sonora.model.Track
-import app.sonora.music.media.AudioPermissions
 import app.sonora.music.playback.PlaybackUiState
-import app.sonora.music.playback.PlaybackViewModel
-import coil.compose.AsyncImage
 
+private const val SECTION_GROUPS = "groups"
+private const val SECTION_SONGS = "songs"
+private const val SECTION_ARTISTS = "artists"
+private const val SECTION_ALBUMS = "albums"
+private const val SECTION_PLAYLISTS = "playlists"
+private const val SECTION_ARTIST_DETAIL = "artist_detail"
+private const val SECTION_ALBUM_DETAIL = "album_detail"
+
+internal fun groupTracksByArtist(tracks: List<Track>): List<Pair<String, List<Track>>> =
+    tracks
+        .groupBy { track -> track.artist.takeIf { it.isNotBlank() } ?: "Unknown artist" }
+        .entries
+        .map { entry -> entry.key to entry.value }
+        .sortedBy { (name, _) -> name.lowercase() }
+
+internal fun groupTracksByAlbum(tracks: List<Track>): List<Pair<String, List<Track>>> =
+    tracks
+        .groupBy { track -> track.album?.takeIf { it.isNotBlank() } ?: "Unknown album" }
+        .entries
+        .map { entry -> entry.key to entry.value }
+        .sortedBy { (name, _) -> name.lowercase() }
 
 @Composable
 internal fun LibraryTab(
@@ -94,6 +67,24 @@ internal fun LibraryTab(
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
+    var section by rememberSaveable { mutableStateOf(SECTION_GROUPS) }
+    var sectionKey by rememberSaveable { mutableStateOf("") }
+
+    fun goBack() {
+        section = when (section) {
+            SECTION_ARTIST_DETAIL -> SECTION_ARTISTS
+            SECTION_ALBUM_DETAIL -> SECTION_ALBUMS
+            else -> SECTION_GROUPS
+        }
+        if (section == SECTION_GROUPS) sectionKey = ""
+    }
+
+    BackHandler(enabled = section != SECTION_GROUPS) { goBack() }
+
+    val tracks = uiState.tracks
+    val artists = groupTracksByArtist(tracks)
+    val albums = groupTracksByAlbum(tracks)
+
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -103,12 +94,50 @@ internal fun LibraryTab(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item {
-            Text(
-                text = "Library",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+            LibraryHeader(
+                title = when (section) {
+                    SECTION_SONGS -> "Songs"
+                    SECTION_ARTISTS -> "Artists"
+                    SECTION_ALBUMS -> "Albums"
+                    SECTION_PLAYLISTS -> "Playlists"
+                    SECTION_ARTIST_DETAIL, SECTION_ALBUM_DETAIL -> sectionKey
+                    else -> "Library"
+                },
+                showBack = section != SECTION_GROUPS,
+                onBack = { goBack() },
             )
+        }
+
+        if (section != SECTION_GROUPS && (section == SECTION_SONGS ||
+                section == SECTION_ARTIST_DETAIL || section == SECTION_ALBUM_DETAIL)
+        ) {
+            val detailTracks = when (section) {
+                SECTION_ARTIST_DETAIL -> tracks.filter { track ->
+                    (track.artist.takeIf { it.isNotBlank() } ?: "Unknown artist") == sectionKey
+                }
+                SECTION_ALBUM_DETAIL -> tracks.filter { track ->
+                    (track.album?.takeIf { it.isNotBlank() } ?: "Unknown album") == sectionKey
+                }
+                else -> tracks
+            }
+            if (detailTracks.isEmpty()) {
+                item {
+                    Text(
+                        text = "No audio files found.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                }
+            }
+            items(detailTracks, key = { track -> track.id }) { track ->
+                LibraryTrackRow(
+                    track = track,
+                    onPlayTrack = onPlayTrack,
+                    onPlayNext = onPlayNext,
+                    onAddToQueue = onAddToQueue,
+                )
+            }
+            return@LazyColumn
         }
 
         if (uiState.isLoading) {
@@ -126,48 +155,256 @@ internal fun LibraryTab(
             }
         }
 
-        if (!uiState.isLoading && uiState.errorMessage == null && uiState.tracks.isEmpty()) {
-            item {
+        when (section) {
+            SECTION_GROUPS -> {
+                item {
+                    LibraryGroupRow(
+                        label = "Playlists",
+                        onClick = { section = SECTION_PLAYLISTS },
+                    ) { color -> ListGlyph(color) }
+                }
+                item { LibraryDivider() }
+                item {
+                    LibraryGroupRow(
+                        label = "Artists",
+                        count = artists.size,
+                        onClick = { section = SECTION_ARTISTS },
+                    ) { color -> PersonGlyph(color) }
+                }
+                item { LibraryDivider() }
+                item {
+                    LibraryGroupRow(
+                        label = "Albums",
+                        count = albums.size,
+                        onClick = { section = SECTION_ALBUMS },
+                    ) { color -> AlbumGlyph(color) }
+                }
+                item { LibraryDivider() }
+                item {
+                    LibraryGroupRow(
+                        label = "Songs",
+                        count = tracks.size,
+                        onClick = { section = SECTION_SONGS },
+                    ) { color -> NoteGlyph(color) }
+                }
+                if (!uiState.isLoading && uiState.errorMessage == null && tracks.isEmpty()) {
+                    item {
+                        Text(
+                            text = "No audio files found on this device yet.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 24.dp),
+                        )
+                    }
+                }
+            }
+            SECTION_ARTISTS -> {
+                if (artists.isEmpty()) {
+                    item {
+                        Text(
+                            text = "No artists found.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(vertical = 24.dp),
+                        )
+                    }
+                }
+                items(artists, key = { (name, _) -> name }) { (name, artistTracks) ->
+                    GroupEntryRow(
+                        title = name,
+                        subtitle = "${artistTracks.size} songs",
+                        artworkUri = artistTracks.firstOrNull()?.artworkUri,
+                        onClick = {
+                            sectionKey = name
+                            section = SECTION_ARTIST_DETAIL
+                        },
+                    )
+                }
+            }
+            SECTION_ALBUMS -> {
+                if (albums.isEmpty()) {
+                    item {
+                        Text(
+                            text = "No albums found.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(vertical = 24.dp),
+                        )
+                    }
+                }
+                items(albums, key = { (name, _) -> name }) { (name, albumTracks) ->
+                    GroupEntryRow(
+                        title = name,
+                        subtitle = listOfNotNull(
+                            albumTracks.firstOrNull()?.artist,
+                            "${albumTracks.size} songs",
+                        ).joinToString(" • "),
+                        artworkUri = albumTracks.firstOrNull()?.artworkUri,
+                        onClick = {
+                            sectionKey = name
+                            section = SECTION_ALBUM_DETAIL
+                        },
+                    )
+                }
+            }
+            SECTION_PLAYLISTS -> {
+                item {
+                    Text(
+                        text = "No playlists imported yet.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryHeader(title: String, showBack: Boolean, onBack: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+    ) {
+        if (showBack) {
+            IconButton(onClick = onBack) {
                 Text(
-                    text = "No audio files found.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(vertical = 24.dp),
+                    text = "‹",
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
         }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
 
-        items(uiState.tracks, key = { track -> track.id }) { track ->
-            ListItem(
-                headlineContent = {
-                    Text(
-                        text = track.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        text = listOfNotNull(track.artist, track.album)
-                            .joinToString(" • "),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                trailingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = formatDuration(track.durationMs))
-                        TrackOverflowMenu(
-                            track = track,
-                            onPlayNext = onPlayNext,
-                            onAddToQueue = onAddToQueue,
-                        )
-                    }
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onPlayTrack(track) },
+@Composable
+private fun LibraryGroupRow(
+    label: String,
+    count: Int? = null,
+    onClick: () -> Unit,
+    icon: @Composable (Color) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+    ) {
+        Box(
+            modifier = Modifier.width(36.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            icon(MaterialTheme.colorScheme.onSurface)
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        if (count != null) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 8.dp),
             )
         }
+        ChevronRightGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun LibraryDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        modifier = Modifier.padding(start = 36.dp),
+    )
+}
+
+@Composable
+private fun GroupEntryRow(
+    title: String,
+    subtitle: String,
+    artworkUri: String?,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+    ) {
+        TrackArtwork(artworkUri, null, Modifier.size(52.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+        ) {
+            Text(
+                text = title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = subtitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        ChevronRightGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun LibraryTrackRow(
+    track: Track,
+    onPlayTrack: (Track) -> Unit,
+    onPlayNext: (Track) -> Unit,
+    onAddToQueue: (Track) -> Unit,
+) {
+    ListItem(
+        headlineContent = {
+            Text(
+                text = track.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = {
+            Text(
+                text = listOfNotNull(track.artist, track.album)
+                    .joinToString(" • "),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingContent = { TrackArtwork(track.artworkUri, null, Modifier.size(48.dp)) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = formatDuration(track.durationMs))
+                TrackOverflowMenu(
+                    track = track,
+                    onPlayNext = onPlayNext,
+                    onAddToQueue = onAddToQueue,
+                )
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onPlayTrack(track) },
+    )
 }

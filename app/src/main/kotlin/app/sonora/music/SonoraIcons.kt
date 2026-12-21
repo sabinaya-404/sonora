@@ -259,6 +259,82 @@ fun SpeakerGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun ListGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val stroke = 2.dp
+        val lineStroke = Stroke(width = stroke.toPx(), cap = StrokeCap.Round)
+        listOf(0.26f, 0.5f, 0.74f).forEach { fraction ->
+            drawLine(
+                color = color,
+                start = Offset(size.width * 0.36f, size.height * fraction),
+                end = Offset(size.width * 0.9f, size.height * fraction),
+                strokeWidth = stroke.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawCircle(
+                color = color,
+                radius = 2.dp.toPx(),
+                center = Offset(size.width * 0.18f, size.height * fraction),
+            )
+        }
+    }
+}
+
+@Composable
+fun PersonGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        drawCircle(
+            color = color,
+            radius = size.width * 0.16f,
+            center = Offset(size.width * 0.5f, size.height * 0.34f),
+        )
+        drawArc(
+            color = color,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(size.width * 0.2f, size.height * 0.52f),
+            size = Size(size.width * 0.6f, size.height * 0.52f),
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+        )
+    }
+}
+
+@Composable
+fun AlbumGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(size.width * 0.14f, size.height * 0.14f),
+            size = Size(size.width * 0.72f, size.height * 0.72f),
+            cornerRadius = CornerRadius(size.width * 0.12f),
+            style = Stroke(width = 2.dp.toPx()),
+        )
+        drawCircle(
+            color = color,
+            radius = size.width * 0.09f,
+            center = Offset(size.width * 0.5f, size.height * 0.5f),
+        )
+    }
+}
+
+@Composable
+fun ChevronRightGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(18.dp)) {
+        val path = Path().apply {
+            moveTo(size.width * 0.36f, size.height * 0.22f)
+            lineTo(size.width * 0.64f, size.height * 0.5f)
+            lineTo(size.width * 0.36f, size.height * 0.78f)
+        }
+        drawPath(
+            path,
+            color,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
+
+@Composable
 fun ChevronDownGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         val path = Path().apply {
