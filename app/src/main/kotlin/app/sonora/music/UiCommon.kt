@@ -105,10 +105,19 @@ internal fun TrackArtwork(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            artworkUri != null && artworkUri.startsWith("http") -> {
+            artworkBitmap != null -> {
+                Image(
+                    bitmap = artworkBitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            artworkUri != null -> {
                 var useOriginal by remember(artworkUri) { mutableStateOf(false) }
+                val isHttp = artworkUri.startsWith("http")
                 AsyncImage(
-                    model = if (upscale && !useOriginal) {
+                    model = if (upscale && isHttp && !useOriginal) {
                         upscaleArtworkUrl(artworkUri)
                     } else {
                         artworkUri
@@ -116,14 +125,6 @@ internal fun TrackArtwork(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     onError = { useOriginal = true },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            artworkBitmap != null -> {
-                Image(
-                    bitmap = artworkBitmap.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

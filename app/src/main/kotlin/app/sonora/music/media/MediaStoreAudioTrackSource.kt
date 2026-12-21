@@ -2,6 +2,7 @@ package app.sonora.music.media
 
 import android.content.Context
 import android.content.ContentUris
+import android.net.Uri
 import android.provider.MediaStore
 import app.sonora.model.AudioTrackFields
 
@@ -46,6 +47,7 @@ class MediaStoreAudioTrackSource(
             val durationIndex = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val trackIndex = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
             val discIndex = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISC_NUMBER)
+            val albumIdIndex = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
 
             val tracks = mutableListOf<AudioTrackFields>()
             while (cursor.moveToNext()) {
@@ -66,6 +68,11 @@ class MediaStoreAudioTrackSource(
                             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                             id,
                         ).toString(),
+                        artworkUri = cursor.getLong(albumIdIndex)
+                            .takeIf { albumId -> albumId > 0L }
+                            ?.let { albumId ->
+                                ContentUris.withAppendedId(ALBUM_ART_URI, albumId).toString()
+                            },
                     ),
                 )
             }
@@ -81,5 +88,10 @@ class MediaStoreAudioTrackSource(
         MediaStore.Audio.Media.DURATION,
         MediaStore.Audio.Media.TRACK,
         MediaStore.Audio.Media.DISC_NUMBER,
+        MediaStore.Audio.Media.ALBUM_ID,
     )
+
+    private companion object {
+        val ALBUM_ART_URI: Uri = Uri.parse("content://media/external/audio/albumart")
+    }
 }
