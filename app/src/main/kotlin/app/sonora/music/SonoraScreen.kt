@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -37,6 +39,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -139,7 +142,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
         val tabContentPadding = PaddingValues(
             top = innerPadding.calculateTopPadding(),
             bottom = innerPadding.calculateBottomPadding() +
-                if (currentTrack != null) 112.dp else 56.dp,
+                if (currentTrack != null) 152.dp else 80.dp,
         )
         Box(modifier = Modifier.fillMaxSize()) {
             if (!showFullPlayer) {
@@ -270,26 +273,42 @@ private fun BottomBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-        )
         if (track != null) {
-            MiniPlayerRow(
-                track = track,
-                artwork = artwork,
-                isPlaying = isPlaying,
-                onOpen = onOpen,
-                onToggle = onToggle,
-                onNext = onNext,
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                border = BorderStroke(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                ),
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MiniPlayerRow(
+                    track = track,
+                    artwork = artwork,
+                    isPlaying = isPlaying,
+                    onOpen = onOpen,
+                    onToggle = onToggle,
+                    onNext = onNext,
+                )
+            }
         }
-        Row(modifier = Modifier.fillMaxWidth().height(56.dp)) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+            border = BorderStroke(
+                0.5.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            ),
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(6.dp)) {
             TabBarItem(
                 selected = selectedTab == TAB_HOME,
                 label = "Home",
@@ -309,8 +328,17 @@ private fun BottomBar(
                 modifier = Modifier.weight(1f),
             ) { color -> SearchGlyph(color) }
         }
+        }
     }
 }
+
+@Composable
+private fun tabSelectedColor(): Color =
+    if (isSystemInDarkTheme()) {
+        MaterialTheme.colorScheme.surfaceVariant
+    } else {
+        Color(0xFFE5E5EA)
+    }
 
 @Composable
 private fun TabBarItem(
@@ -327,7 +355,9 @@ private fun TabBarItem(
     }
     Column(
         modifier = modifier
-            .height(56.dp)
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(if (selected) tabSelectedColor() else Color.Transparent)
             .selectable(
                 selected = selected,
                 interactionSource = remember { MutableInteractionSource() },
@@ -361,7 +391,7 @@ private fun MiniPlayerRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(64.dp)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -389,7 +419,7 @@ private fun MiniPlayerRow(
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TrackArtwork(track.artworkUri, artwork, Modifier.size(40.dp))
+            TrackArtwork(track.artworkUri, artwork, Modifier.size(44.dp))
             Column(modifier = Modifier.padding(horizontal = 10.dp)) {
                 Text(
                     text = track.title,
