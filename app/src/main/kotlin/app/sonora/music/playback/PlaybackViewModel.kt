@@ -20,8 +20,11 @@ import androidx.media3.session.SessionToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,7 +66,9 @@ class PlaybackViewModel(
 
     private var mediaController: MediaController? = null
     private var artworkTrackId: String? = null
-    private var pendingYouTubeTrack: Track? = null
+    private var pendingTrack: Track? = null
+    private var searchJob: Job? = null
+    private var playJob: Job? = null
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -104,6 +109,11 @@ class PlaybackViewModel(
             runCatching { repository.scan() }
                 .onSuccess { tracks ->
                     _uiState.update { it.copy(tracks = tracks, isLoading = false) }
+                    val pending = pendingTrack
+                    if (pending != null && !pending.id.startsWith("yt:")) {
+                        pendingTrack = null
+                        playTrack(pending)
+                    }
                 }
                 .onFailure { error ->
                     _uiState.update {
@@ -148,21 +158,32 @@ class PlaybackViewModel(
     fun searchYouTube(query: String) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
-            _uiState.update { it.copy(searchResults = emptyList(), searchErrorMessage = null) }
+            searchJob?.cancel()
+            searchJob = null
+            _uiState.update {
+                it.copy(
+                    searchResults = emptyList(),
+                    isSearching = false,
+                    searchErrorMessage = null,
+                )
+            }
             return
         }
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             _uiState.update { it.copy(isSearching = true, searchErrorMessage = null) }
-            runCatching {
-                withContext(Dispatchers.IO) { youTubeSource.search(trimmed, 20) }
-            }.onSuccess { page ->
+            try {
+                val page = withContext(Dispatchers.IO) { youTubeSource.search(trimmed, 20) }
+                ensureActive()
                 _uiState.update {
                     it.copy(
                         searchResults = page.results.map { result -> result.track },
                         isSearching = false,
                     )
                 }
-            }.onFailure {
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
                 _uiState.update {
                     it.copy(
                         isSearching = false,
@@ -180,16 +201,27 @@ class PlaybackViewModel(
         }
         val tracks = _uiState.value.tracks
         if (tracks.isEmpty()) {
+            pendingTrack = track
             scan()
             return
         }
         val index = tracks.indexOfFirst { it.id == track.id }
         val controller = mediaController
-        if (index < 0) return
-        if (controller == null) {
-            _uiState.update { it.copy(errorMessage = "Playback is starting. Please try again.") }
+        if (index < 0) {
+            _uiState.update {
+                it.copy(errorMessage = "That file is no longer in your library.")
+            }
             return
         }
+        if (controller == null) {
+            pendingTrack = track
+            _uiState.update { it.copy(errorMessage = null) }
+            return
+        }
+        pendingTrack = null
+        playJob?.cancel()
+        playJob = null
+        _uiState.update { it.copy(errorMessage = null) }
         viewModelScope.launch { recentStore.record(track) }
         controller.setMediaItems(tracks.map { it.toMediaItem() }, index, 0L)
         controller.prepare()
@@ -200,14 +232,18 @@ class PlaybackViewModel(
         val controller = mediaController
         if (controller == null) {
             Log.w("SonoraPlayback", "Controller not ready, queueing ${track.id}")
-            pendingYouTubeTrack = track
+            pendingTrack = track
             _uiState.update { it.copy(searchErrorMessage = null) }
             return
         }
-        viewModelScope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) { youTubeSource.resolveAudioStream(track.id) }
-            }.onSuccess { stream ->
+        pendingTrack = null
+        playJob?.cancel()
+        playJob = viewModelScope.launch {
+            try {
+                val stream = withContext(Dispatchers.IO) {
+                    youTubeSource.resolveAudioStream(track.id)
+                }
+                ensureActive()
                 Log.i("SonoraPlayback", "Resolved ${track.id} mime=${stream.mimeType}")
                 recentStore.record(track)
                 _uiState.update { it.copy(errorMessage = null, searchErrorMessage = null) }
@@ -215,7 +251,9 @@ class PlaybackViewModel(
                 controller.setMediaItems(listOf(playable.toMediaItem(stream.mimeType)), 0, 0)
                 controller.prepare()
                 controller.play()
-            }.onFailure { error ->
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
                 Log.w("SonoraPlayback", "Failed to resolve stream for ${track.id}", error)
                 val message = if (error.message.orEmpty().contains("LOGIN_REQUIRED")) {
                     "This track needs sign-in on YouTube and can't play here yet."
@@ -278,9 +316,9 @@ class PlaybackViewModel(
             mediaController = controller
             controller.addListener(playerListener)
             refresh()
-            pendingYouTubeTrack?.let { pending ->
-                pendingYouTubeTrack = null
-                playYouTubeTrack(pending)
+            pendingTrack?.let { pending ->
+                pendingTrack = null
+                playTrack(pending)
             }
         }, context.mainExecutor)
     }
