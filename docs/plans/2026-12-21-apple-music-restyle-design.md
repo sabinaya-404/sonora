@@ -15,9 +15,9 @@ The user asked for the whole UI restyled to match those references as closely as
 Android allows ("match it pixel perfect like apple music", then chose the
 dark-replica approach over dark+light or layout-only).
 
-Honest constraint: literal pixel-for-pixel identity with iOS is not reachable on
-Android. SF Pro is unavailable, text rendering and blur differ, and Apple assets are
-proprietary. The achievable target, and the success bar for this work, is: same
+Honest constraint: literal pixel-for-pixel identity with the reference platform is
+not reachable on Android. SF Pro is unavailable, text rendering and blur differ, and
+Apple assets are proprietary. The achievable target, and the success bar for this work, is: same
 layout, spacing, colors, corner radii, type scale and glyphs as the references at
 the same screen size, so a side-by-side screenshot reads as the same design.
 
