@@ -285,7 +285,7 @@ internal fun SearchTab(
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier
+                modifier = feedItemEnter()
                     .fillMaxWidth()
                     .clickable { onPlayTrack(track) },
             )

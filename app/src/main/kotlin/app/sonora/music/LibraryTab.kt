@@ -163,12 +163,14 @@ internal fun LibraryTab(
                 }
             }
             items(detailTracks, key = { track -> track.id }) { track ->
-                LibraryTrackRow(
-                    track = track,
-                    onPlayTrack = onPlayTrack,
-                    onPlayNext = onPlayNext,
-                    onAddToQueue = onAddToQueue,
-                )
+                Box(modifier = feedItemEnter()) {
+                    LibraryTrackRow(
+                        track = track,
+                        onPlayTrack = onPlayTrack,
+                        onPlayNext = onPlayNext,
+                        onAddToQueue = onAddToQueue,
+                    )
+                }
             }
             return@LazyColumn
         }
@@ -189,7 +191,7 @@ internal fun LibraryTab(
             SECTION_GROUPS -> {
                 item {
                     Column(
-                        modifier = Modifier
+                        modifier = feedItemEnter()
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surface),
@@ -243,7 +245,7 @@ internal fun LibraryTab(
                     }
                     items(albums.take(6).chunked(2), key = { pair -> "grid-${pair.first().first}" }) { pair ->
                         Row(
-                            modifier = Modifier
+                            modifier = feedItemEnter()
                                 .fillMaxWidth()
                                 .padding(vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -278,6 +280,7 @@ internal fun LibraryTab(
                     }
                 }
                 items(artists, key = { (name, _) -> name }) { (name, artistTracks) ->
+                    Box(modifier = feedItemEnter()) {
                     GroupEntryRow(
                         title = name,
                         subtitle = "${artistTracks.size} songs",
@@ -287,6 +290,7 @@ internal fun LibraryTab(
                             section = SECTION_ARTIST_DETAIL
                         },
                     )
+                    }
                 }
             }
             SECTION_ALBUMS -> {
@@ -300,6 +304,7 @@ internal fun LibraryTab(
                     }
                 }
                 items(albums, key = { (name, _) -> name }) { (name, albumTracks) ->
+                    Box(modifier = feedItemEnter()) {
                     GroupEntryRow(
                         title = name,
                         subtitle = listOfNotNull(
@@ -312,6 +317,7 @@ internal fun LibraryTab(
                             section = SECTION_ALBUM_DETAIL
                         },
                     )
+                    }
                 }
             }
             SECTION_PLAYLISTS -> {

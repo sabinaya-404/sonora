@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -17,6 +18,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +43,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -149,7 +154,15 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
         )
         Box(modifier = Modifier.fillMaxSize()) {
             if (!showFullPlayer) {
-            if (selectedTab == TAB_HOME) {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(durationMillis = 180)) togetherWith
+                        fadeOut(animationSpec = tween(durationMillis = 120))
+                },
+                label = "tab",
+            ) { tab ->
+            if (tab == TAB_HOME) {
                 HomeTab(
                     uiState = uiState,
                     onRetryHome = viewModel::loadHomeTracks,
@@ -164,7 +177,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     listState = homeListState,
                     contentPadding = tabContentPadding,
                 )
-            } else if (selectedTab == TAB_SEARCH) {
+            } else if (tab == TAB_SEARCH) {
                 SearchTab(
                     uiState = uiState,
                     query = searchQuery,
@@ -204,6 +217,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     listState = libraryListState,
                     contentPadding = tabContentPadding,
                 )
+            }
             }
 
             }
@@ -387,14 +401,24 @@ private fun TabBarItem(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        label = "tabScale",
+    )
     Column(
         modifier = modifier
             .height(48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
             .background(if (selected) tabSelectedColor() else Color.Transparent)
             .selectable(
                 selected = selected,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 role = Role.Tab,
                 onClick = onClick,
