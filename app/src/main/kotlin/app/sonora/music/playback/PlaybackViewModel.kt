@@ -40,6 +40,7 @@ data class PlaybackUiState(
     val durationMs: Long = 0L,
     val artwork: Bitmap? = null,
     val volume: Float = 1f,
+    val recents: List<Track> = emptyList(),
     val searchResults: List<Track> = emptyList(),
     val isSearching: Boolean = false,
     val searchErrorMessage: String? = null,
@@ -50,6 +51,7 @@ class PlaybackViewModel(
 ) : AndroidViewModel(application) {
     private val repository = LocalMusicRepository(MediaStoreAudioTrackSource(application))
     private val artworkResolver = MediaStoreArtworkResolver(application)
+    private val recentStore = RecentTracksStore(application)
     private val youTubeSource = YouTubeMusicSource()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -80,6 +82,11 @@ class PlaybackViewModel(
 
     init {
         connect()
+        scope.launch {
+            recentStore.recents.collect { tracks ->
+                _uiState.update { it.copy(recents = tracks) }
+            }
+        }
         scope.launch {
             while (isActive) {
                 delay(500L)
@@ -155,6 +162,7 @@ class PlaybackViewModel(
             _uiState.update { it.copy(errorMessage = "Playback is starting. Please try again.") }
             return
         }
+        viewModelScope.launch { recentStore.record(track) }
         controller.setMediaItems(tracks.map { it.toMediaItem() }, index, 0L)
         controller.prepare()
         controller.play()
@@ -173,6 +181,7 @@ class PlaybackViewModel(
                 withContext(Dispatchers.IO) { youTubeSource.resolveAudioStream(track.id) }
             }.onSuccess { stream ->
                 Log.i("SonoraPlayback", "Resolved ${track.id} mime=${stream.mimeType}")
+                recentStore.record(track)
                 _uiState.update { it.copy(errorMessage = null, searchErrorMessage = null) }
                 val playable = track.copy(audioUri = stream.url)
                 controller.setMediaItems(listOf(playable.toMediaItem(stream.mimeType)), 0, 0)
