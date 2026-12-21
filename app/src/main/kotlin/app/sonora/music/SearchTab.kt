@@ -185,7 +185,9 @@ internal fun SearchTab(
                         }
                     }
                 }
-                if (uiState.isSearching) {
+                if (uiState.isSearching && uiState.searchResults.isEmpty()) {
+                    LoadingTrackRows(count = 5)
+                } else if (uiState.isSearching) {
                     Text(
                         text = "Searching YouTube Music…",
                         style = MaterialTheme.typography.bodyMedium,

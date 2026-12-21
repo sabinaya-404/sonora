@@ -50,6 +50,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -116,6 +122,71 @@ internal fun TrackArtwork(artworkUri: String?, artworkBitmap: Bitmap?, modifier:
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clearAndSetSemantics {},
                 )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ShimmerBox(
+    modifier: Modifier,
+    cornerRadius: Int = 8,
+) {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val shift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1000f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "shimmerShift",
+    )
+    val base = MaterialTheme.colorScheme.surfaceVariant
+    val highlight = MaterialTheme.colorScheme.surface
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(base, highlight, base),
+                    start = androidx.compose.ui.geometry.Offset(shift - 300f, 0f),
+                    end = androidx.compose.ui.geometry.Offset(shift, 300f),
+                ),
+            ),
+    )
+}
+
+@Composable
+internal fun LoadingTrackRows(count: Int = 6) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(count) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ShimmerBox(modifier = Modifier.size(56.dp), cornerRadius = 8)
+                Spacer(Modifier.size(12.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.7f).height(14.dp), cornerRadius = 4)
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.45f).height(12.dp), cornerRadius = 4)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LoadingHomeCards(count: Int = 4) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(List(count) { it }) { _ ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShimmerBox(modifier = Modifier.size(width = 160.dp, height = 160.dp), cornerRadius = 12)
+                ShimmerBox(modifier = Modifier.width(120.dp).height(14.dp), cornerRadius = 4)
+                ShimmerBox(modifier = Modifier.width(90.dp).height(12.dp), cornerRadius = 4)
             }
         }
     }

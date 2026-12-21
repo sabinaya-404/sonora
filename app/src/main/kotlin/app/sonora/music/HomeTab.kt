@@ -205,12 +205,7 @@ internal fun HomeTab(
         when {
             uiState.isLoadingHome -> {
                 item {
-                    Text(
-                        text = "Loading trending songs…",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
+                    LoadingHomeCards()
                 }
             }
             uiState.homeErrorMessage != null -> {

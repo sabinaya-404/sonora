@@ -142,10 +142,7 @@ internal fun LibraryTab(
 
         if (uiState.isLoading) {
             item {
-                Text(
-                    text = "Scanning library…",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                LoadingTrackRows(count = 6)
             }
         }
 
