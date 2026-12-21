@@ -92,7 +92,7 @@ internal fun FullPlayerScreen(
     isBuffering: Boolean,
     isShuffleEnabled: Boolean,
     repeatMode: Int,
-    positionMs: Long,
+    positionFlow: kotlinx.coroutines.flow.StateFlow<Long>,
     durationMs: Long,
     volume: Float,
     onClose: () -> Unit,
@@ -152,7 +152,7 @@ internal fun FullPlayerScreen(
             Spacer(Modifier.height(20.dp))
             SeekSlider(
                 trackId = track.id,
-                positionMs = positionMs,
+                positionFlow = positionFlow,
                 durationMs = durationMs,
                 onSeek = onSeek,
                 showRemaining = true,
@@ -354,13 +354,14 @@ private fun VolumeBar(
 @Composable
 private fun SeekSlider(
     trackId: String,
-    positionMs: Long,
+    positionFlow: kotlinx.coroutines.flow.StateFlow<Long>,
     durationMs: Long,
     onSeek: (Long) -> Unit,
     showRemaining: Boolean = false,
     trackColor: Color = MaterialTheme.colorScheme.onSurface,
     labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
+    val positionMs by positionFlow.collectAsStateWithLifecycle()
     var dragFraction by remember(trackId) { mutableStateOf<Float?>(null) }
     val fraction = dragFraction
         ?: if (durationMs > 0L) {

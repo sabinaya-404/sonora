@@ -130,7 +130,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 isBuffering = uiState.isBuffering,
                 isShuffleEnabled = uiState.isShuffleEnabled,
                 repeatMode = uiState.repeatMode,
-                positionMs = uiState.positionMs,
+                positionFlow = viewModel.positionMs,
                 durationMs = uiState.durationMs,
                 volume = uiState.volume,
                 onClose = { showFullPlayer = false },

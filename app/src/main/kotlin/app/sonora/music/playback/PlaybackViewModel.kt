@@ -42,7 +42,6 @@ data class PlaybackUiState(
     val isBuffering: Boolean = false,
     val isShuffleEnabled: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
-    val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val artwork: Bitmap? = null,
     val volume: Float = 1f,
@@ -70,6 +69,9 @@ class PlaybackViewModel(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _uiState = MutableStateFlow(PlaybackUiState())
     val uiState: StateFlow<PlaybackUiState> = _uiState.asStateFlow()
+
+    private val _positionMs = MutableStateFlow(0L)
+    val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
 
     private var mediaController: MediaController? = null
     private var artworkTrackId: String? = null
@@ -106,7 +108,9 @@ class PlaybackViewModel(
         scope.launch {
             while (isActive) {
                 delay(500L)
-                refresh()
+                if (mediaController?.isPlaying == true) {
+                    refreshPosition()
+                }
             }
         }
     }
@@ -407,8 +411,21 @@ class PlaybackViewModel(
         }, context.mainExecutor)
     }
 
+    private fun refreshPosition() {
+        val controller = mediaController ?: return
+        _positionMs.value = controller.currentPosition.coerceAtLeast(0L)
+        val duration = controller.duration
+            .takeIf { it != C.TIME_UNSET }
+            ?.coerceAtLeast(0L)
+            ?: return
+        if (duration != _uiState.value.durationMs) {
+            _uiState.update { it.copy(durationMs = duration) }
+        }
+    }
+
     private fun refresh() {
         val controller = mediaController ?: return
+        _positionMs.value = controller.currentPosition.coerceAtLeast(0L)
         val track = controller.currentMediaItem?.toTrack(controller.duration)
         _uiState.update {
             it.copy(
@@ -417,7 +434,6 @@ class PlaybackViewModel(
                 isBuffering = controller.playbackState == Player.STATE_BUFFERING,
                 isShuffleEnabled = controller.shuffleModeEnabled,
                 repeatMode = controller.repeatMode,
-                positionMs = controller.currentPosition.coerceAtLeast(0L),
                 durationMs = controller.duration
                     .takeIf { it != C.TIME_UNSET }
                     ?.coerceAtLeast(0L)
