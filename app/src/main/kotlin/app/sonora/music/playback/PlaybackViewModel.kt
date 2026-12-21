@@ -22,16 +22,46 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+enum class HomeSectionLayout {
+    CARDS,
+    ROWS,
+}
+
+data class HomeSection(
+    val title: String,
+    val tracks: List<Track>,
+    val layout: HomeSectionLayout,
+)
+
+private val HOME_MOOD_QUERIES = listOf(
+    "Energize" to "best energizing songs",
+    "Feel good" to "feel good songs",
+    "Relax" to "relaxing songs",
+    "Workout" to "gym workout songs",
+)
+
+private val HOME_SPAM_WORDS = listOf("instrumental", "karaoke", "backing track", "1 hour", "loop")
+
+private fun isFeedSong(track: Track): Boolean {
+    if (track.durationMs !in 1..(10 * 60 * 1000)) return false
+    val title = track.title.lowercase()
+    return HOME_SPAM_WORDS.none { word -> word in title }
+}
 
 data class PlaybackUiState(
     val tracks: List<Track> = emptyList(),
@@ -46,7 +76,7 @@ data class PlaybackUiState(
     val artwork: Bitmap? = null,
     val volume: Float = 1f,
     val recents: List<Track> = emptyList(),
-    val homeTracks: List<Track> = emptyList(),
+    val homeSections: List<HomeSection> = emptyList(),
     val isLoadingHome: Boolean = false,
     val homeErrorMessage: String? = null,
     val searchResults: List<Track> = emptyList(),
@@ -144,29 +174,98 @@ class PlaybackViewModel(
     }
 
     fun loadHomeTracks() {
-        if (_uiState.value.homeTracks.isNotEmpty() || _uiState.value.isLoadingHome) return
+        val state = _uiState.value
+        if (state.isLoadingHome) return
+        if (state.homeSections.isNotEmpty() && state.homeErrorMessage == null) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingHome = true, homeErrorMessage = null) }
-            runCatching {
-                withContext(Dispatchers.IO) { youTubeSource.trendingSongs(12) }
-            }.onSuccess { tracks ->
-                _uiState.update {
-                    it.copy(
-                        homeTracks = tracks,
-                        isLoadingHome = false,
-                    )
-                }
-            }.onFailure { error ->
-                Log.w("SonoraPlayback", "Home load failed", error)
-                _uiState.update {
-                    it.copy(
-                        isLoadingHome = false,
-                        homeErrorMessage = "Could not load trending songs.",
-                    )
-                }
+            val recents = try {
+                recentStore.recents.first()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.value.recents
+            }
+            val sections = try {
+                loadNetworkHomeSections(recents)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w("SonoraPlayback", "Home sections load failed", error)
+                emptyList()
+            }
+            _uiState.update {
+                it.copy(
+                    homeSections = sections,
+                    isLoadingHome = false,
+                    homeErrorMessage = if (sections.isEmpty()) {
+                        "Could not load your home feed."
+                    } else {
+                        null
+                    },
+                )
             }
         }
     }
+
+    // Fresh source instances per query: search() keeps pagination state per instance.
+    private suspend fun loadNetworkHomeSections(recents: List<Track>): List<HomeSection> =
+        coroutineScope {
+            val recentsIds = recents.map { track -> track.id }.toSet()
+            val trending = async(Dispatchers.IO) {
+                sectionTracks { YouTubeMusicSource().trendingSongs(12) }
+                    ?.takeIf { tracks -> tracks.isNotEmpty() }
+                    ?.let { tracks -> HomeSection("Trending songs", tracks, HomeSectionLayout.CARDS) }
+            }
+            val artistName = recents.firstOrNull { track -> track.artist.isNotBlank() }?.artist
+            val artistSection = async(Dispatchers.IO) {
+                artistName?.let { name ->
+                    sectionTracks {
+                        YouTubeMusicSource().search(name, 8).results
+                            .map { result -> result.track }
+                            .filter { track -> track.id !in recentsIds }
+                            .distinctBy { track -> "${track.title.lowercase()}|${track.artist.lowercase()}" }
+                            .take(6)
+                    }?.takeIf { tracks -> tracks.isNotEmpty() }
+                        ?.let { tracks -> HomeSection("Because you listened to $name", tracks, HomeSectionLayout.ROWS) }
+                }
+            }
+            val moods = HOME_MOOD_QUERIES.map { (title, query) ->
+                async(Dispatchers.IO) {
+                    sectionTracks {
+                        YouTubeMusicSource().search(query, 10).results
+                            .map { result -> result.track }
+                            .filter { track -> isFeedSong(track) }
+                            .distinctBy { track -> "${track.title.lowercase()}|${track.artist.lowercase()}" }
+                            .take(8)
+                    }?.takeIf { tracks -> tracks.isNotEmpty() }
+                        ?.let { tracks -> HomeSection(title, tracks, HomeSectionLayout.CARDS) }
+                }
+            }
+            val covers = async(Dispatchers.IO) {
+                sectionTracks {
+                    YouTubeMusicSource().search("popular cover songs", 10).results
+                        .map { result -> result.track }
+                        .filter { track -> track.durationMs in 1..(15 * 60 * 1000) }
+                        .distinctBy { track -> track.id }
+                        .take(8)
+                }?.takeIf { tracks -> tracks.isNotEmpty() }
+                    ?.let { tracks -> HomeSection("Covers and remixes", tracks, HomeSectionLayout.CARDS) }
+            }
+            listOfNotNull(trending.await(), artistSection.await()) +
+                moods.awaitAll().filterNotNull() +
+                listOfNotNull(covers.await())
+        }
+
+    private suspend fun sectionTracks(block: suspend () -> List<Track>): List<Track>? =
+        try {
+            block()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w("SonoraPlayback", "Home section load failed", error)
+            null
+        }
 
     fun searchYouTube(query: String, filter: String? = null) {
         val trimmed = query.trim()
@@ -315,9 +414,12 @@ class PlaybackViewModel(
 
     private fun queueFor(track: Track): List<Track> {
         val state = _uiState.value
+        val homeSection = state.homeSections.firstOrNull { section ->
+            section.tracks.any { it.id == track.id }
+        }
         return when {
             state.searchResults.any { it.id == track.id } -> state.searchResults
-            state.homeTracks.any { it.id == track.id } -> state.homeTracks
+            homeSection != null -> homeSection.tracks
             state.recents.any { it.id == track.id } -> state.recents
             else -> listOf(track)
         }

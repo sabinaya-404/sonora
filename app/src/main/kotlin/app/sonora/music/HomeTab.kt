@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sonora.model.Track
+import app.sonora.music.playback.HomeSectionLayout
 import app.sonora.music.media.AudioPermissions
 import app.sonora.music.playback.PlaybackUiState
 import app.sonora.music.playback.PlaybackViewModel
@@ -155,112 +156,153 @@ internal fun HomeTab(
                     modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
                 )
             }
-            items(uiState.recents.take(5), key = { track -> track.id }) { track ->
-                ListItem(
-                    headlineContent = {
-                        Text(
-                            text = track.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    supportingContent = {
-                        Text(
-                            text = listOfNotNull(track.artist, track.album)
-                                .joinToString(" • "),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingContent = {
-                        TrackArtwork(track.artworkUri, null, Modifier.size(56.dp))
-                    },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = formatDuration(track.durationMs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            TrackOverflowMenu(
-                                track = track,
-                                onPlayNext = onPlayNext,
-                                onAddToQueue = onAddToQueue,
-                            )
-                        }
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onPlayTrack(track) },
-                )
+            items(
+                uiState.recents.take(6).chunked(2),
+                key = { pair -> pair.first().id },
+            ) { pair ->
+                HomePairRow(tracks = pair, onPlayTrack = onPlayTrack)
             }
         }
 
-        item {
-            Text(
-                text = "Trending on YouTube Music",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
-            )
-        }
-
         when {
-            uiState.isLoadingHome -> {
+            uiState.isLoadingHome && uiState.homeSections.isEmpty() -> {
                 item {
                     LoadingHomeCards()
                 }
             }
-            uiState.homeErrorMessage != null -> {
+            uiState.homeSections.isEmpty() && uiState.homeErrorMessage != null -> {
                 item {
                     ErrorRow(message = uiState.homeErrorMessage, onRetry = onRetryHome)
                 }
             }
-            uiState.homeTracks.isNotEmpty() -> {
-                item {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(end = 8.dp),
-                    ) {
-                        items(uiState.homeTracks, key = { track -> track.id }) { track ->
-                            Column(
-                                modifier = Modifier
-                                    .width(160.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { onPlayTrack(track) },
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                TrackArtwork(
-                                    track.artworkUri,
-                                    null,
-                                    Modifier
-                                        .width(160.dp)
-                                        .aspectRatio(1f),
-                                    cornerRadiusDp = 12,
-                                )
-                                Text(
-                                    text = track.title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 2.dp),
-                                )
-                                Text(
-                                    text = listOfNotNull(track.artist, track.album)
-                                        .joinToString(" • "),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 2.dp),
-                                )
+            else -> {
+                uiState.homeSections.forEach { section ->
+                    item {
+                        Text(
+                            text = section.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                        )
+                    }
+                    when (section.layout) {
+                        HomeSectionLayout.CARDS -> {
+                            item {
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    contentPadding = PaddingValues(end = 8.dp),
+                                ) {
+                                    items(section.tracks, key = { track -> track.id }) { track ->
+                                        HomeTrackCard(track = track, onPlayTrack = onPlayTrack)
+                                    }
+                                }
+                            }
+                        }
+                        HomeSectionLayout.ROWS -> {
+                            items(
+                                section.tracks.chunked(2),
+                                key = { pair -> pair.first().id },
+                            ) { pair ->
+                                HomePairRow(tracks = pair, onPlayTrack = onPlayTrack)
                             }
                         }
                     }
                 }
+                if (uiState.homeErrorMessage != null) {
+                    item {
+                        ErrorRow(message = uiState.homeErrorMessage, onRetry = onRetryHome)
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeTrackCard(
+    track: Track,
+    onPlayTrack: (Track) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(160.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onPlayTrack(track) },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TrackArtwork(
+            track.artworkUri,
+            null,
+            Modifier
+                .width(160.dp)
+                .aspectRatio(1f),
+            cornerRadiusDp = 12,
+        )
+        Text(
+            text = track.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
+        Text(
+            text = listOfNotNull(track.artist, track.album)
+                .joinToString(" • "),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun HomePairRow(
+    tracks: List<Track>,
+    onPlayTrack: (Track) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        tracks.forEach { track ->
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onPlayTrack(track) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TrackArtwork(track.artworkUri, null, Modifier.size(52.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 10.dp),
+                ) {
+                    Text(
+                        text = track.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = listOfNotNull(track.artist, track.album)
+                            .joinToString(" • "),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (tracks.size == 1) {
+            Spacer(Modifier.weight(1f))
         }
     }
 }
