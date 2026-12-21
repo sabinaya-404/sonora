@@ -1,0 +1,172 @@
+package app.sonora.music
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun HomeGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val roof = Path().apply {
+            moveTo(size.width * 0.12f, size.height * 0.48f)
+            lineTo(size.width * 0.5f, size.height * 0.14f)
+            lineTo(size.width * 0.88f, size.height * 0.48f)
+        }
+        drawPath(roof, color, style = stroke)
+        val body = Path().apply {
+            moveTo(size.width * 0.22f, size.height * 0.42f)
+            lineTo(size.width * 0.22f, size.height * 0.86f)
+            lineTo(size.width * 0.78f, size.height * 0.86f)
+            lineTo(size.width * 0.78f, size.height * 0.42f)
+        }
+        drawPath(body, color, style = stroke)
+    }
+}
+
+@Composable
+fun NoteGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val stroke = 2.dp.toPx()
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.38f, size.height * 0.18f),
+            end = Offset(size.width * 0.38f, size.height * 0.72f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.38f, size.height * 0.18f),
+            end = Offset(size.width * 0.76f, size.height * 0.12f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.76f, size.height * 0.12f),
+            end = Offset(size.width * 0.76f, size.height * 0.62f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(color, radius = size.width * 0.13f, center = Offset(size.width * 0.26f, size.height * 0.75f))
+        drawCircle(color, radius = size.width * 0.13f, center = Offset(size.width * 0.64f, size.height * 0.65f))
+    }
+}
+
+@Composable
+fun SearchGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val stroke = 2.2.dp.toPx()
+        drawCircle(
+            color = color,
+            radius = size.minDimension * 0.32f,
+            center = Offset(size.width * 0.42f, size.height * 0.42f),
+            style = Stroke(width = stroke),
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.64f, size.height * 0.64f),
+            end = Offset(size.width * 0.88f, size.height * 0.88f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+fun PlayGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val path = Path().apply {
+            moveTo(size.width * 0.28f, size.height * 0.16f)
+            lineTo(size.width * 0.84f, size.height * 0.5f)
+            lineTo(size.width * 0.28f, size.height * 0.84f)
+            close()
+        }
+        drawPath(path, color)
+    }
+}
+
+@Composable
+fun PauseGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val barWidth = size.width * 0.18f
+        val corner = CornerRadius(barWidth / 2f)
+        drawRoundRect(
+            color,
+            topLeft = Offset(size.width * 0.26f, size.height * 0.16f),
+            size = Size(barWidth, size.height * 0.68f),
+            cornerRadius = corner,
+        )
+        drawRoundRect(
+            color,
+            topLeft = Offset(size.width * 0.56f, size.height * 0.16f),
+            size = Size(barWidth, size.height * 0.68f),
+            cornerRadius = corner,
+        )
+    }
+}
+
+@Composable
+fun NextGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val path = Path().apply {
+            moveTo(size.width * 0.2f, size.height * 0.2f)
+            lineTo(size.width * 0.68f, size.height * 0.5f)
+            lineTo(size.width * 0.2f, size.height * 0.8f)
+            close()
+        }
+        drawPath(path, color)
+        drawRoundRect(
+            color,
+            topLeft = Offset(size.width * 0.72f, size.height * 0.2f),
+            size = Size(size.width * 0.1f, size.height * 0.6f),
+            cornerRadius = CornerRadius(size.width * 0.05f),
+        )
+    }
+}
+
+@Composable
+fun PreviousGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val path = Path().apply {
+            moveTo(size.width * 0.8f, size.height * 0.2f)
+            lineTo(size.width * 0.32f, size.height * 0.5f)
+            lineTo(size.width * 0.8f, size.height * 0.8f)
+            close()
+        }
+        drawPath(path, color)
+        drawRoundRect(
+            color,
+            topLeft = Offset(size.width * 0.18f, size.height * 0.2f),
+            size = Size(size.width * 0.1f, size.height * 0.6f),
+            cornerRadius = CornerRadius(size.width * 0.05f),
+        )
+    }
+}
+
+@Composable
+fun ChevronDownGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val path = Path().apply {
+            moveTo(size.width * 0.2f, size.height * 0.4f)
+            lineTo(size.width * 0.5f, size.height * 0.68f)
+            lineTo(size.width * 0.8f, size.height * 0.4f)
+        }
+        drawPath(
+            path,
+            color,
+            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
