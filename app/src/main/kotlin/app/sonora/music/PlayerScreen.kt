@@ -1,0 +1,450 @@
+package app.sonora.music
+
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.sonora.model.Track
+import app.sonora.music.media.AudioPermissions
+import app.sonora.music.playback.PlaybackUiState
+import app.sonora.music.playback.PlaybackViewModel
+import coil.compose.AsyncImage
+
+
+@Composable
+internal fun FullPlayerScreen(
+    track: Track,
+    artwork: Bitmap?,
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    isShuffleEnabled: Boolean,
+    repeatMode: Int,
+    positionMs: Long,
+    durationMs: Long,
+    volume: Float,
+    onClose: () -> Unit,
+    onToggle: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onVolumeChange: (Float) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        ArtworkBackdrop(artworkUri = track.artworkUri, artwork = artwork)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.45f to Color.Black.copy(alpha = 0.2f),
+                        1f to Color.Black.copy(alpha = 0.92f),
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp)
+                .padding(top = 8.dp, bottom = 20.dp),
+        ) {
+            IconButton(onClick = onClose) {
+                ChevronDownGlyph(
+                    color = Color.White,
+                    modifier = Modifier.semantics { contentDescription = "Close player" },
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = track.artist,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White.copy(alpha = 0.7f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Spacer(Modifier.height(20.dp))
+            SeekSlider(
+                trackId = track.id,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                onSeek = onSeek,
+                showRemaining = true,
+                trackColor = Color.White,
+                labelColor = Color.White.copy(alpha = 0.7f),
+            )
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                IconButton(onClick = onPrevious) {
+                    PreviousGlyph(
+                        color = Color.White,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .semantics { contentDescription = "Previous" },
+                    )
+                }
+                Spacer(Modifier.size(32.dp))
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggle)
+                        .semantics {
+                            contentDescription = if (isPlaying) "Pause" else "Play"
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isBuffering) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            modifier = Modifier.size(36.dp),
+                        )
+                    } else if (isPlaying) {
+                        PauseGlyph(color = Color.White, modifier = Modifier.size(36.dp))
+                    } else {
+                        PlayGlyph(color = Color.White, modifier = Modifier.size(36.dp))
+                    }
+                }
+                Spacer(Modifier.size(32.dp))
+                IconButton(onClick = onNext) {
+                    NextGlyph(
+                        color = Color.White,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .semantics { contentDescription = "Next" },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                IconButton(onClick = onToggleShuffle) {
+                    ShuffleGlyph(
+                        color = if (isShuffleEnabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            Color.White.copy(alpha = 0.55f)
+                        },
+                        modifier = Modifier.semantics {
+                            contentDescription = if (isShuffleEnabled) {
+                                "Shuffle on"
+                            } else {
+                                "Shuffle off"
+                            }
+                        },
+                    )
+                }
+                Box(contentAlignment = Alignment.TopEnd) {
+                    IconButton(onClick = onCycleRepeat) {
+                        RepeatGlyph(
+                            color = if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.White.copy(alpha = 0.55f)
+                            },
+                            modifier = Modifier.semantics {
+                                contentDescription = when (repeatMode) {
+                                    androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat all"
+                                    androidx.media3.common.Player.REPEAT_MODE_ONE -> "Repeat one"
+                                    else -> "Repeat off"
+                                }
+                            },
+                        )
+                    }
+                    if (repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) {
+                        Text(
+                            text = "1",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(end = 10.dp, top = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SpeakerGlyph(color = Color.White.copy(alpha = 0.7f))
+                VolumeBar(
+                    volume = volume,
+                    onVolumeChange = onVolumeChange,
+                    modifier = Modifier.weight(1f),
+                )
+                SpeakerGlyph(color = Color.White.copy(alpha = 0.7f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtworkBackdrop(artworkUri: String?, artwork: Bitmap?) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        when {
+            artworkUri != null && artworkUri.startsWith("http") -> {
+                var useOriginal by remember(artworkUri) { mutableStateOf(false) }
+                val model = if (useOriginal) artworkUri else upscaleArtworkUrl(artworkUri)
+                AsyncImage(
+                    model = model,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onError = { useOriginal = true },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            artwork != null -> {
+                Image(
+                    bitmap = artwork.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VolumeBar(
+    volume: Float,
+    onVolumeChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .height(24.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    onVolumeChange((offset.x / size.width).coerceIn(0f, 1f))
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        onVolumeChange((offset.x / size.width).coerceIn(0f, 1f))
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        onVolumeChange((change.position.x / size.width).coerceIn(0f, 1f))
+                        change.consume()
+                    },
+                )
+            },
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color.White.copy(alpha = 0.3f)),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .width(maxWidth * volume.coerceIn(0f, 1f))
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color.White),
+        )
+    }
+}
+
+@Composable
+private fun SeekSlider(
+    trackId: String,
+    positionMs: Long,
+    durationMs: Long,
+    onSeek: (Long) -> Unit,
+    showRemaining: Boolean = false,
+    trackColor: Color = MaterialTheme.colorScheme.onSurface,
+    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    var dragFraction by remember(trackId) { mutableStateOf<Float?>(null) }
+    val fraction = dragFraction
+        ?: if (durationMs > 0L) {
+            (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = formatDuration(positionMs),
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor,
+        )
+        Spacer(Modifier.size(8.dp))
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .height(24.dp)
+                .pointerInput(trackId, durationMs) {
+                    detectTapGestures { offset ->
+                        if (durationMs > 0L) {
+                            val tapFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                            onSeek((tapFraction * durationMs).toLong())
+                        }
+                    }
+                }
+                .pointerInput(trackId, durationMs) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            dragFraction?.let { endFraction ->
+                                if (durationMs > 0L) {
+                                    onSeek((endFraction * durationMs).toLong())
+                                }
+                            }
+                            dragFraction = null
+                        },
+                        onDragCancel = { dragFraction = null },
+                    )
+                },
+        ) {
+            val thumbSize = if (dragFraction != null) 16.dp else 10.dp
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(trackColor.copy(alpha = 0.2f)),
+            )
+            if (fraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .width(maxWidth * fraction)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(trackColor),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = (maxWidth * fraction - thumbSize / 2).coerceIn(0.dp, maxWidth - thumbSize))
+                    .size(thumbSize)
+                    .clip(CircleShape)
+                    .background(trackColor),
+            )
+        }
+        Spacer(Modifier.size(8.dp))
+        Text(
+            text = if (showRemaining) {
+                "-" + formatDuration((durationMs - positionMs).coerceAtLeast(0L))
+            } else {
+                formatDuration(durationMs)
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor,
+        )
+    }
+}
