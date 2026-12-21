@@ -91,10 +91,15 @@ import coil.compose.AsyncImage
 
 
 @Composable
-internal fun TrackArtwork(artworkUri: String?, artworkBitmap: Bitmap?, modifier: Modifier) {
+internal fun TrackArtwork(
+    artworkUri: String?,
+    artworkBitmap: Bitmap?,
+    modifier: Modifier,
+    cornerRadiusDp: Int = 6,
+) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(cornerRadiusDp.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {

@@ -1,6 +1,7 @@
 package app.sonora.music
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,12 +10,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -28,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -155,34 +159,35 @@ internal fun LibraryTab(
         when (section) {
             SECTION_GROUPS -> {
                 item {
-                    LibraryGroupRow(
-                        label = "Playlists",
-                        onClick = { section = SECTION_PLAYLISTS },
-                    ) { color -> ListGlyph(color) }
-                }
-                item { LibraryDivider() }
-                item {
-                    LibraryGroupRow(
-                        label = "Artists",
-                        count = artists.size,
-                        onClick = { section = SECTION_ARTISTS },
-                    ) { color -> PersonGlyph(color) }
-                }
-                item { LibraryDivider() }
-                item {
-                    LibraryGroupRow(
-                        label = "Albums",
-                        count = albums.size,
-                        onClick = { section = SECTION_ALBUMS },
-                    ) { color -> AlbumGlyph(color) }
-                }
-                item { LibraryDivider() }
-                item {
-                    LibraryGroupRow(
-                        label = "Songs",
-                        count = tracks.size,
-                        onClick = { section = SECTION_SONGS },
-                    ) { color -> NoteGlyph(color) }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surface),
+                    ) {
+                        LibraryGroupRow(
+                            label = "Playlists",
+                            onClick = { section = SECTION_PLAYLISTS },
+                        ) { color -> ListGlyph(color) }
+                        LibraryDivider()
+                        LibraryGroupRow(
+                            label = "Artists",
+                            count = artists.size,
+                            onClick = { section = SECTION_ARTISTS },
+                        ) { color -> PersonGlyph(color) }
+                        LibraryDivider()
+                        LibraryGroupRow(
+                            label = "Albums",
+                            count = albums.size,
+                            onClick = { section = SECTION_ALBUMS },
+                        ) { color -> AlbumGlyph(color) }
+                        LibraryDivider()
+                        LibraryGroupRow(
+                            label = "Songs",
+                            count = tracks.size,
+                            onClick = { section = SECTION_SONGS },
+                        ) { color -> NoteGlyph(color) }
+                    }
                 }
                 if (!uiState.isLoading && uiState.errorMessage == null && tracks.isEmpty()) {
                     item {
@@ -292,8 +297,9 @@ private fun LibraryGroupRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .height(52.dp)
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
+            .padding(horizontal = 12.dp),
     ) {
         Box(
             modifier = Modifier.width(36.dp),
@@ -303,7 +309,7 @@ private fun LibraryGroupRow(
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
         )
         if (count != null) {
@@ -322,7 +328,7 @@ private fun LibraryGroupRow(
 private fun LibraryDivider() {
     HorizontalDivider(
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-        modifier = Modifier.padding(start = 36.dp),
+        modifier = Modifier.padding(start = 52.dp),
     )
 }
 
@@ -350,7 +356,7 @@ private fun GroupEntryRow(
                 text = title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
             )
             Text(
@@ -388,10 +394,14 @@ private fun LibraryTrackRow(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        leadingContent = { TrackArtwork(track.artworkUri, null, Modifier.size(48.dp)) },
+        leadingContent = { TrackArtwork(track.artworkUri, null, Modifier.size(56.dp)) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = formatDuration(track.durationMs))
+                Text(
+                    text = formatDuration(track.durationMs),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 TrackOverflowMenu(
                     track = track,
                     onPlayNext = onPlayNext,

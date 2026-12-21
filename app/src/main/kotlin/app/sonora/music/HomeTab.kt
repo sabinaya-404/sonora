@@ -129,10 +129,10 @@ internal fun HomeTab(
             ) {
                 items(MOODS, key = { mood -> mood.first }) { (label, query) ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable { onMoodClick(query) },
                     ) {
                         Text(
@@ -173,11 +173,15 @@ internal fun HomeTab(
                         )
                     },
                     leadingContent = {
-                        TrackArtwork(track.artworkUri, null, Modifier.size(48.dp))
+                        TrackArtwork(track.artworkUri, null, Modifier.size(56.dp))
                     },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = formatDuration(track.durationMs))
+                            Text(
+                                text = formatDuration(track.durationMs),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             TrackOverflowMenu(
                                 track = track,
                                 onPlayNext = onPlayNext,
@@ -233,12 +237,13 @@ internal fun HomeTab(
                                     Modifier
                                         .width(160.dp)
                                         .aspectRatio(1f),
+                                    cornerRadiusDp = 12,
                                 )
                                 Text(
                                     text = track.title,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 2.dp),
                                 )
