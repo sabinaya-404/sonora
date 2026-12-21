@@ -158,6 +158,33 @@ internal fun HomeTab(
             }
         }
 
+        val topPicks = (uiState.homeSections.firstOrNull()?.tracks ?: emptyList())
+            .take(3)
+        if (topPicks.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Top Picks for You",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                )
+            }
+            item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(end = 8.dp),
+                ) {
+                    items(topPicks, key = { track -> "pick-${track.id}" }) { track ->
+                        TopPickCard(
+                            track = track,
+                            eyebrow = "Made for You",
+                            onClick = { onPlayTrack(track) },
+                        )
+                    }
+                }
+            }
+        }
+
         if (uiState.recents.isNotEmpty()) {
             item {
                 Text(
@@ -265,6 +292,51 @@ private fun HomeTrackCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun TopPickCard(
+    track: Track,
+    eyebrow: String,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(200.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+    ) {
+        TrackArtwork(
+            track.artworkUri,
+            null,
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            cornerRadiusDp = 10,
+        )
+        Text(
+            text = eyebrow,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(
+            text = track.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = track.artist,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
