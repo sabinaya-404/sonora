@@ -300,25 +300,36 @@ private fun BottomBar(
             .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (track != null) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                border = BorderStroke(
-                    0.5.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        AnimatedVisibility(
+            visible = track != null,
+            enter = fadeIn(animationSpec = tween(durationMillis = 200)) +
+                slideInVertically(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+                    initialOffsetY = { it / 2 },
                 ),
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                MiniPlayerRow(
-                    track = track,
-                    artwork = artwork,
-                    isPlaying = isPlaying,
-                    onOpen = onOpen,
-                    onToggle = onToggle,
-                    onNext = onNext,
-                )
+            exit = fadeOut(animationSpec = tween(durationMillis = 120)) +
+                slideOutVertically(animationSpec = tween(durationMillis = 120), targetOffsetY = { it / 2 }),
+        ) {
+            track?.let { playing ->
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    border = BorderStroke(
+                        0.5.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    ),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    MiniPlayerRow(
+                        track = playing,
+                        artwork = artwork,
+                        isPlaying = isPlaying,
+                        onOpen = onOpen,
+                        onToggle = onToggle,
+                        onNext = onNext,
+                    )
+                }
             }
         }
         Surface(
