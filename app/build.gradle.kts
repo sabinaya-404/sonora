@@ -3,6 +3,28 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+import java.io.File
+
+val releaseStoreFile =
+    providers.gradleProperty("sonora.release.storeFile").orNull
+        ?: System.getenv("SONORA_RELEASE_STORE_FILE")
+val releaseStorePassword =
+    providers.gradleProperty("sonora.release.storePassword").orNull
+        ?: System.getenv("SONORA_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias =
+    providers.gradleProperty("sonora.release.keyAlias").orNull
+        ?: System.getenv("SONORA_RELEASE_KEY_ALIAS")
+val releaseKeyPassword =
+    providers.gradleProperty("sonora.release.keyPassword").orNull
+        ?: System.getenv("SONORA_RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { value -> value != null }
+val releaseKeystoreFile = releaseStoreFile?.let { path -> File(path) }
+
 android {
     namespace = "app.sonora.music"
     compileSdk = 37
@@ -15,8 +37,24 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
