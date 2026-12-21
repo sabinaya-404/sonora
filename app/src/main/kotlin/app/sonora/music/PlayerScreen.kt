@@ -328,13 +328,15 @@ internal fun FullPlayerScreen(
                         } else {
                             Color.White.copy(alpha = 0.55f)
                         },
-                        modifier = Modifier.semantics {
-                            contentDescription = if (isShuffleEnabled) {
-                                "Shuffle on"
-                            } else {
-                                "Shuffle off"
-                            }
-                        },
+                        modifier = Modifier
+                            .size(24.dp)
+                            .semantics {
+                                contentDescription = if (isShuffleEnabled) {
+                                    "Shuffle on"
+                                } else {
+                                    "Shuffle off"
+                                }
+                            },
                     )
                 }
                 Box(contentAlignment = Alignment.TopEnd) {
@@ -345,13 +347,15 @@ internal fun FullPlayerScreen(
                             } else {
                                 Color.White.copy(alpha = 0.55f)
                             },
-                            modifier = Modifier.semantics {
-                                contentDescription = when (repeatMode) {
-                                    androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat all"
-                                    androidx.media3.common.Player.REPEAT_MODE_ONE -> "Repeat one"
-                                    else -> "Repeat off"
-                                }
-                            },
+                            modifier = Modifier
+                                .size(24.dp)
+                                .semantics {
+                                    contentDescription = when (repeatMode) {
+                                        androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat all"
+                                        androidx.media3.common.Player.REPEAT_MODE_ONE -> "Repeat one"
+                                        else -> "Repeat off"
+                                    }
+                                },
                         )
                     }
                     if (repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) {

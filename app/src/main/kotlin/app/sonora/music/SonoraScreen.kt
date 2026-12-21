@@ -410,19 +410,25 @@ private fun MiniPlayerRow(
         IconButton(onClick = onNext) {
             NextGlyph(
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { contentDescription = "Next track" },
+                modifier = Modifier
+                    .size(26.dp)
+                    .semantics { contentDescription = "Next track" },
             )
         }
         IconButton(onClick = onToggle) {
             if (isPlaying) {
                 PauseGlyph(
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { contentDescription = "Pause" },
+                    modifier = Modifier
+                        .size(28.dp)
+                        .semantics { contentDescription = "Pause" },
                 )
             } else {
                 PlayGlyph(
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { contentDescription = "Play" },
+                    modifier = Modifier
+                        .size(28.dp)
+                        .semantics { contentDescription = "Play" },
                 )
             }
         }
