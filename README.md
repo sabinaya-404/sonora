@@ -53,7 +53,7 @@ Requires Android 12 (API 31) or newer.
 
 ## Contributing
 
-Issues and pull requests are welcome. Keep changes focused and follow the existing Conventional Commits style.
+Issues and pull requests are welcome. Keep changes focused and follow the existing Conventional Commits style. Build and setup notes live in [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ---
 
