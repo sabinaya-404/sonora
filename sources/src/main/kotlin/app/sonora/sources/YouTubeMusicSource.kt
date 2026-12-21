@@ -56,6 +56,15 @@ class YouTubeMusicSource : MusicSource {
         }
     }
 
+    suspend fun trendingSongs(limit: Int): List<Track> {
+        val page = search(TRENDING_QUERY, limit * 3)
+        return page.results
+            .map { result -> result.track }
+            .filter { track -> !track.isTrendingSpam() }
+            .distinctBy { track -> track.id }
+            .take(limit)
+    }
+
     override suspend fun resolveAudioStream(trackId: String): AudioStream {
         NewPipeRuntime.ensureInitialized()
         val videoId = trackId.removePrefix(PREFIX)
@@ -75,6 +84,7 @@ class YouTubeMusicSource : MusicSource {
 
     companion object {
         const val ID = "youtube_music"
+        const val TRENDING_QUERY = "top songs this week"
         const val PREFIX = "yt:"
         const val WATCH_URL = "https://www.youtube.com/watch?v="
 
@@ -88,6 +98,30 @@ class YouTubeMusicSource : MusicSource {
         private val SHORT_URL = Regex("""youtu\.be/([A-Za-z0-9_-]{11})""")
     }
 }
+
+internal fun Track.isTrendingSpam(): Boolean {
+    if (durationMs > MAX_TRENDING_DURATION_MS) return true
+    val normalizedTitle = title.lowercase()
+    return TRENDING_SPAM_MARKERS.any { marker -> marker in normalizedTitle }
+}
+
+private const val MAX_TRENDING_DURATION_MS = 600_000L
+
+private val TRENDING_SPAM_MARKERS = listOf(
+    "top 100",
+    "top hits",
+    "collection",
+    "compilation",
+    "playlist",
+    "karaoke",
+    "bass boosted",
+    "full album",
+    "nonstop",
+    "1 hour",
+    "2 hours",
+    "3 hours",
+    "24/7",
+)
 
 internal fun StreamInfoItem.toTrack(): Track? {
     val videoId = YouTubeMusicSource.videoIdFromUrl(url) ?: return null

@@ -136,11 +136,11 @@ class PlaybackViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingHome = true, homeErrorMessage = null) }
             runCatching {
-                withContext(Dispatchers.IO) { youTubeSource.search(HOME_QUERY, 12) }
-            }.onSuccess { page ->
+                withContext(Dispatchers.IO) { youTubeSource.trendingSongs(12) }
+            }.onSuccess { tracks ->
                 _uiState.update {
                     it.copy(
-                        homeTracks = page.results.map { result -> result.track },
+                        homeTracks = tracks,
                         isLoadingHome = false,
                     )
                 }
@@ -300,10 +300,6 @@ class PlaybackViewModel(
         mediaController = null
         scope.cancel()
         super.onCleared()
-    }
-
-    private companion object {
-        const val HOME_QUERY = "top hits 2026"
     }
 
     private fun connect() {

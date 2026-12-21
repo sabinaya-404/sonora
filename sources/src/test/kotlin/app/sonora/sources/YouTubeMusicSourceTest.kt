@@ -1,7 +1,10 @@
 package app.sonora.sources
 
+import app.sonora.model.Track
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -50,6 +53,19 @@ class YouTubeMusicSourceTest {
         assertEquals(213_000L, track?.durationMs)
         assertEquals("https://example.com/large.jpg", track?.artworkUri)
         assertNull(track?.audioUri)
+    }
+
+    @Test
+    fun trendingSpam_filtersCompilationsAndLongTracks() {
+        fun track(title: String, durationMs: Long = 200_000L) =
+            Track(id = "yt:x", title = title, artist = "artist", durationMs = durationMs)
+
+        assertEquals(true, track("Top 100 Songs 2026 (Billboard Top Hits)").isTrendingSpam())
+        assertEquals(true, track("ULTRA BEATS (BASS BOOSTED)").isTrendingSpam())
+        assertEquals(true, track("Some Mix", durationMs = 3_600_000L).isTrendingSpam())
+        assertEquals(true, track("Best Collection of Songs").isTrendingSpam())
+        assertEquals(false, track("Blinding Lights").isTrendingSpam())
+        assertEquals(false, track("Die With A Smile").isTrendingSpam())
     }
 
     @Test
