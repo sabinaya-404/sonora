@@ -4,9 +4,10 @@ import app.sonora.model.SearchPage
 import app.sonora.model.SearchResult
 import app.sonora.model.SourceCapabilities
 import app.sonora.model.Track
+import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.ExtractionException
-import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.search.SearchExtractor
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -27,33 +28,59 @@ class YouTubeMusicSource : MusicSource {
     )
     override val isAvailable: Boolean = true
 
-    override suspend fun search(query: String, limit: Int): SearchPage {
+    private var lastExtractor: SearchExtractor? = null
+    private var lastNextPage: Page? = null
+
+    override suspend fun search(query: String, limit: Int): SearchPage =
+        search(query, limit, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS)
+
+    suspend fun search(query: String, limit: Int, contentFilter: String): SearchPage {
         val trimmed = query.trim()
         if (trimmed.isEmpty() || limit <= 0) return SearchPage(emptyList())
 
         NewPipeRuntime.ensureInitialized()
         val service = ServiceList.YouTube
-        try {
-            val handler = service.searchQHFactory.fromQuery(
-                trimmed,
-                listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
-                "",
-            )
-            val info = SearchInfo.getInfo(service, handler)
-            val results = info.relatedItems
-                .filterIsInstance<StreamInfoItem>()
-                .mapNotNull { item -> item.toTrack() }
-                .distinctBy { track -> track.id }
-                .take(limit)
-                .map { track ->
-                    SearchResult(track = track, sourceId = id, sourceDisplayName = displayName)
-                }
-            return SearchPage(results = results, hasNextPage = info.nextPage != null)
+        return try {
+            val handler = service.searchQHFactory.fromQuery(trimmed, listOf(contentFilter), "")
+            val extractor = service.getSearchExtractor(handler)
+            extractor.fetchPage()
+            val page = extractor.initialPage
+            lastExtractor = extractor
+            lastNextPage = page.nextPage
+            page.items.toSearchPage(limit, page.nextPage != null)
         } catch (error: ExtractionException) {
             throw SourceException(id, "YouTube Music search failed", error)
         } catch (error: IOException) {
             throw SourceException(id, "YouTube Music search failed", error)
         }
+    }
+
+    override suspend fun searchNextPage(): SearchPage {
+        val extractor = lastExtractor ?: return SearchPage(emptyList())
+        val nextPage = lastNextPage ?: return SearchPage(emptyList())
+        return try {
+            val page = extractor.getPage(nextPage)
+            lastNextPage = page.nextPage
+            page.items.toSearchPage(Int.MAX_VALUE, page.nextPage != null)
+        } catch (error: ExtractionException) {
+            throw SourceException(id, "YouTube Music search failed", error)
+        } catch (error: IOException) {
+            throw SourceException(id, "YouTube Music search failed", error)
+        }
+    }
+
+    private fun List<org.schabi.newpipe.extractor.InfoItem>.toSearchPage(
+        limit: Int,
+        hasNextPage: Boolean,
+    ): SearchPage {
+        val results = filterIsInstance<StreamInfoItem>()
+            .mapNotNull { item -> item.toTrack() }
+            .distinctBy { track -> track.id }
+            .take(limit)
+            .map { track ->
+                SearchResult(track = track, sourceId = id, sourceDisplayName = displayName)
+            }
+        return SearchPage(results = results, hasNextPage = hasNextPage)
     }
 
     suspend fun trendingSongs(limit: Int): List<Track> {

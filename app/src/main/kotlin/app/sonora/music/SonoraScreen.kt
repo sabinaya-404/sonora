@@ -191,6 +191,10 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         searchQuery = ""
                         viewModel.searchYouTube("")
                     },
+                    onFilterSelected = { filter ->
+                        viewModel.searchYouTube(searchQuery, filter)
+                    },
+                    onLoadMore = viewModel::loadMoreSearchResults,
                     onPlayNext = viewModel::playNext,
                     onAddToQueue = viewModel::addToQueue,
                     onPlayTrack = viewModel::playTrack,

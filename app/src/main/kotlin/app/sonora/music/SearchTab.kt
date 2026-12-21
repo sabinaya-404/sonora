@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,6 +85,11 @@ import app.sonora.music.playback.PlaybackViewModel
 import coil.compose.AsyncImage
 
 
+private val SEARCH_FILTERS = listOf(
+    "Songs" to "music_songs",
+    "Videos" to "music_videos",
+)
+
 @Composable
 internal fun SearchTab(
     uiState: PlaybackUiState,
@@ -91,6 +97,8 @@ internal fun SearchTab(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onClearSearch: () -> Unit,
+    onFilterSelected: (String) -> Unit,
+    onLoadMore: () -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onPlayTrack: (Track) -> Unit,
@@ -149,6 +157,34 @@ internal fun SearchTab(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SEARCH_FILTERS.forEach { (label, filter) ->
+                        val selected = uiState.searchFilter == filter
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { onFilterSelected(filter) },
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
                 if (uiState.isSearching) {
                     Text(
                         text = "Searching YouTube Music…",
@@ -213,6 +249,25 @@ internal fun SearchTab(
                     .fillMaxWidth()
                     .clickable { onPlayTrack(track) },
             )
+        }
+
+        if (uiState.hasNextSearchPage || uiState.isLoadingMore) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (uiState.isLoadingMore) {
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                    } else {
+                        TextButton(onClick = onLoadMore) {
+                            Text("Load more")
+                        }
+                    }
+                }
+            }
         }
     }
 }

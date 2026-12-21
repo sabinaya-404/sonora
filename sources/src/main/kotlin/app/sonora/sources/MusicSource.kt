@@ -12,6 +12,8 @@ interface MusicSource {
     suspend fun search(query: String, limit: Int): SearchPage
 
     suspend fun resolveAudioStream(trackId: String): AudioStream? = null
+
+    suspend fun searchNextPage(): SearchPage = SearchPage(emptyList())
 }
 
 data class AudioStream(

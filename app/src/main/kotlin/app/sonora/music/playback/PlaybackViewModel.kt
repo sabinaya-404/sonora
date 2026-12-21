@@ -53,6 +53,9 @@ data class PlaybackUiState(
     val searchResults: List<Track> = emptyList(),
     val isSearching: Boolean = false,
     val hasSearched: Boolean = false,
+    val searchFilter: String = "music_songs",
+    val hasNextSearchPage: Boolean = false,
+    val isLoadingMore: Boolean = false,
     val searchErrorMessage: String? = null,
 )
 
@@ -72,6 +75,7 @@ class PlaybackViewModel(
     private var artworkTrackId: String? = null
     private var pendingTrack: Track? = null
     private var searchJob: Job? = null
+    private var moreJob: Job? = null
     private var playJob: Job? = null
 
     private val playerListener = object : Player.Listener {
@@ -159,32 +163,49 @@ class PlaybackViewModel(
         }
     }
 
-    fun searchYouTube(query: String) {
+    fun searchYouTube(query: String, filter: String? = null) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
             searchJob?.cancel()
             searchJob = null
+            moreJob?.cancel()
+            moreJob = null
             _uiState.update {
                 it.copy(
                     searchResults = emptyList(),
                     isSearching = false,
+                    isLoadingMore = false,
+                    hasNextSearchPage = false,
                     hasSearched = false,
                     searchErrorMessage = null,
                 )
             }
             return
         }
+        val effectiveFilter = filter ?: _uiState.value.searchFilter
         searchJob?.cancel()
+        moreJob?.cancel()
         searchJob = viewModelScope.launch {
-            _uiState.update { it.copy(isSearching = true, searchErrorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isSearching = true,
+                    isLoadingMore = false,
+                    hasNextSearchPage = false,
+                    searchFilter = effectiveFilter,
+                    searchErrorMessage = null,
+                )
+            }
             try {
-                val page = withContext(Dispatchers.IO) { youTubeSource.search(trimmed, 20) }
+                val page = withContext(Dispatchers.IO) {
+                    youTubeSource.search(trimmed, 20, effectiveFilter)
+                }
                 ensureActive()
                 _uiState.update {
                     it.copy(
                         searchResults = page.results.map { result -> result.track },
                         isSearching = false,
                         hasSearched = true,
+                        hasNextSearchPage = page.hasNextPage,
                     )
                 }
             } catch (error: CancellationException) {
@@ -194,6 +215,37 @@ class PlaybackViewModel(
                     it.copy(
                         isSearching = false,
                         searchErrorMessage = "YouTube Music search failed. Check your connection and try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadMoreSearchResults() {
+        val state = _uiState.value
+        if (!state.hasNextSearchPage || state.isSearching || state.isLoadingMore) return
+        moreJob?.cancel()
+        moreJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true, searchErrorMessage = null) }
+            try {
+                val page = withContext(Dispatchers.IO) { youTubeSource.searchNextPage() }
+                ensureActive()
+                _uiState.update { current ->
+                    val merged = (current.searchResults + page.results.map { result -> result.track })
+                        .distinctBy { track -> track.id }
+                    current.copy(
+                        searchResults = merged,
+                        isLoadingMore = false,
+                        hasNextSearchPage = page.hasNextPage,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoadingMore = false,
+                        searchErrorMessage = "Could not load more results. Please try again.",
                     )
                 }
             }
