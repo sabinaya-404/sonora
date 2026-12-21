@@ -4,8 +4,10 @@ import android.content.Context
 import app.sonora.model.PlaybackSnapshot
 import app.sonora.model.PlaybackSnapshotCodec
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.playbackDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "playback_state",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 private val SNAPSHOT_KEY = stringPreferencesKey("snapshot")

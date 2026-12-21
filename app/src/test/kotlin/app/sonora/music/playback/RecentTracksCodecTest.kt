@@ -42,6 +42,18 @@ class RecentTracksCodecTest {
     }
 
     @Test
+    fun roundTripPreservesLiteralEscapeSequenceInTitle() {
+        val entry = RecentEntry(
+            track = Track(id = "1", title = "\\u001F literal", artist = "artist"),
+            playedAtMs = 7L,
+        )
+
+        val decoded = RecentTracksCodec.decode(RecentTracksCodec.encode(listOf(entry)))
+
+        assertEquals(entry.track.title, decoded.single().track.title)
+    }
+
+    @Test
     fun decodeBlankReturnsEmpty() {
         assertTrue(RecentTracksCodec.decode("").isEmpty())
         assertTrue(RecentTracksCodec.decode("garbage").isEmpty())

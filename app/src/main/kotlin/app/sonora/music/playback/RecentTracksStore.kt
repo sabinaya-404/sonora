@@ -1,14 +1,19 @@
 package app.sonora.music.playback
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.sonora.model.Track
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.recentTracksDataStore by preferencesDataStore(name = "recent_tracks")
+private val Context.recentTracksDataStore by preferencesDataStore(
+    name = "recent_tracks",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 private val RECENTS_KEY = stringPreferencesKey("recents_v1")
 
@@ -92,9 +97,29 @@ object RecentTracksCodec {
             .replace(FIELD_SEPARATOR, FIELD_ESCAPE)
             .replace(RECORD_SEPARATOR, RECORD_ESCAPE)
 
-    private fun unescape(value: String): String =
-        value
-            .replace(FIELD_ESCAPE, FIELD_SEPARATOR)
-            .replace(RECORD_ESCAPE, RECORD_SEPARATOR)
-            .replace("\\\\", "\\")
+    private fun unescape(value: String): String {
+        val out = StringBuilder(value.length)
+        var index = 0
+        while (index < value.length) {
+            when {
+                value.startsWith(FIELD_ESCAPE, index) -> {
+                    out.append(FIELD_SEPARATOR)
+                    index += FIELD_ESCAPE.length
+                }
+                value.startsWith(RECORD_ESCAPE, index) -> {
+                    out.append(RECORD_SEPARATOR)
+                    index += RECORD_ESCAPE.length
+                }
+                value[index] == '\\' && index + 1 < value.length && value[index + 1] == '\\' -> {
+                    out.append('\\')
+                    index += 2
+                }
+                else -> {
+                    out.append(value[index])
+                    index += 1
+                }
+            }
+        }
+        return out.toString()
+    }
 }
