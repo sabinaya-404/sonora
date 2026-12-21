@@ -343,7 +343,11 @@ class PlaybackViewModel(
         if (trackId != artworkTrackId) {
             artworkTrackId = trackId
             viewModelScope.launch {
-                val artwork = track?.let { current -> artworkResolver.resolve(current) }
+                val artwork = if (track == null || track.id.startsWith("yt:")) {
+                    null
+                } else {
+                    artworkResolver.resolve(track)
+                }
                 _uiState.update { it.copy(artwork = artwork) }
             }
         }

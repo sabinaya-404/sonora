@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -233,9 +235,17 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
     }
 }
 
-private val ChromeColor = Color(0xE81A1A1C)
-private val ChromeSelectedColor = Color(0xFF2C2C2E)
-private val ChromeBorderColor = Color(0x1FFFFFFF)
+@Composable
+private fun chromeSurfaceColor(): Color =
+    if (isSystemInDarkTheme()) Color(0xE81A1A1C) else MaterialTheme.colorScheme.surfaceVariant
+
+@Composable
+private fun chromeSelectedColor(): Color =
+    if (isSystemInDarkTheme()) Color(0xFF2C2C2E) else Color(0xFFE3E3E6)
+
+@Composable
+private fun chromeBorderColor(): Color =
+    if (isSystemInDarkTheme()) Color(0x1FFFFFFF) else Color(0x14000000)
 
 @Composable
 private fun NavPill(
@@ -246,8 +256,8 @@ private fun NavPill(
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = ChromeColor,
-        border = BorderStroke(1.dp, ChromeBorderColor),
+        color = chromeSurfaceColor(),
+        border = BorderStroke(1.dp, chromeBorderColor()),
         shadowElevation = 8.dp,
     ) {
         Row(
@@ -294,8 +304,9 @@ private fun NavPillItem(
         modifier = modifier
             .height(44.dp)
             .clip(CircleShape)
-            .background(if (selected) ChromeSelectedColor else Color.Transparent)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+            .background(if (selected) chromeSelectedColor() else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         icon(iconColor)
@@ -312,8 +323,8 @@ private fun MiniPlayerPill(
 ) {
     Surface(
         shape = CircleShape,
-        color = ChromeColor,
-        border = BorderStroke(1.dp, ChromeBorderColor),
+        color = chromeSurfaceColor(),
+        border = BorderStroke(1.dp, chromeBorderColor()),
         shadowElevation = 8.dp,
     ) {
         Row(
@@ -384,8 +395,8 @@ private fun CollapsedChrome(
         }
         Surface(
             shape = CircleShape,
-            color = ChromeColor,
-            border = BorderStroke(1.dp, ChromeBorderColor),
+            color = chromeSurfaceColor(),
+            border = BorderStroke(1.dp, chromeBorderColor()),
             shadowElevation = 8.dp,
             modifier = Modifier.weight(1f),
         ) {
@@ -447,8 +458,8 @@ private fun ChromeCircleButton(
 ) {
     Surface(
         shape = CircleShape,
-        color = ChromeColor,
-        border = BorderStroke(1.dp, ChromeBorderColor),
+        color = chromeSurfaceColor(),
+        border = BorderStroke(1.dp, chromeBorderColor()),
         shadowElevation = 8.dp,
         modifier = Modifier.size(52.dp),
     ) {
@@ -1147,6 +1158,7 @@ private fun TrackArtwork(artworkUri: String?, artworkBitmap: Bitmap?, modifier: 
                     text = "♪",
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
         }
