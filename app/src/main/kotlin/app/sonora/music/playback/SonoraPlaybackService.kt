@@ -137,6 +137,7 @@ class SonoraPlaybackService : MediaSessionService() {
             .coerceAtMost(tracks[index].durationMs)
             .coerceAtLeast(0L)
 
+        if (currentPlayer.mediaItemCount > 0) return
         currentPlayer.setMediaItems(tracks.map { it.toMediaItem() }, index, position)
         currentPlayer.prepare()
     }

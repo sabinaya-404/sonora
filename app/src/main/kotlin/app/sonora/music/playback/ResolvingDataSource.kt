@@ -7,6 +7,8 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import app.sonora.sources.AudioStream
+import app.sonora.sources.SourceException
 import app.sonora.sources.YouTubeMusicSource
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
@@ -16,10 +18,15 @@ import java.io.IOException
  * retrying resolution once when the stream URL has expired (HTTP 403).
  * All other schemes delegate unchanged.
  */
+private const val STREAM_OPEN_ATTEMPTS = 2
+
 @UnstableApi
 class ResolvingDataSource(
     private val delegate: DataSource,
-    private val httpFactory: DefaultHttpDataSource.Factory,
+    private val httpFactory: DataSource.Factory,
+    private val resolveStream: suspend (String) -> AudioStream = { videoId ->
+        YouTubeMusicSource().resolveAudioStream(videoId)
+    },
 ) : DataSource {
     private var activeSource: DataSource = delegate
     private val transferListeners = mutableListOf<TransferListener>()
@@ -36,22 +43,14 @@ class ResolvingDataSource(
             return delegate.open(dataSpec)
         }
         val videoId = uri.host ?: throw IOException("Missing video id in $uri")
-        var lastError: IOException? = null
-        repeat(MAX_ATTEMPTS) {
-            try {
-                val stream = runBlocking { YouTubeMusicSource().resolveAudioStream(videoId) }
+        return runBlocking {
+            openResolvedStream(videoId, resolveStream) { stream ->
                 val httpSource = httpFactory.createDataSource()
                 transferListeners.forEach { listener -> httpSource.addTransferListener(listener) }
                 activeSource = httpSource
-                return httpSource.open(dataSpec.buildUpon().setUri(stream.url).build())
-            } catch (error: HttpDataSource.InvalidResponseCodeException) {
-                lastError = error
-                if (error.responseCode != 403) throw error
-            } catch (error: IOException) {
-                lastError = error
+                httpSource.open(dataSpec.buildUpon().setUri(stream.url).build())
             }
         }
-        throw lastError ?: IOException("Could not open stream for $videoId")
     }
 
     override fun read(readBuffer: ByteArray, offset: Int, length: Int): Int =
@@ -65,7 +64,6 @@ class ResolvingDataSource(
 
     companion object {
         const val SCHEME = "ytstream"
-        private const val MAX_ATTEMPTS = 2
         private const val TIMEOUT_MS = 15_000
 
         @UnstableApi
@@ -86,4 +84,26 @@ class ResolvingDataSource(
             }
         }
     }
+}
+
+internal suspend fun openResolvedStream(
+    videoId: String,
+    resolve: suspend (String) -> AudioStream,
+    openHttp: suspend (AudioStream) -> Long,
+): Long {
+    var lastForbidden: IOException? = null
+    repeat(STREAM_OPEN_ATTEMPTS) {
+        val stream = try {
+            resolve(videoId)
+        } catch (error: SourceException) {
+            throw IOException(error.message, error)
+        }
+        try {
+            return openHttp(stream)
+        } catch (error: HttpDataSource.InvalidResponseCodeException) {
+            if (error.responseCode != 403) throw error
+            lastForbidden = error
+        }
+    }
+    throw lastForbidden ?: IOException("Could not open stream for $videoId")
 }
