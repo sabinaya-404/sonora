@@ -610,6 +610,7 @@ private fun HomeTab(
                                     overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 2.dp),
                                 )
                                 Text(
                                     text = listOfNotNull(track.artist, track.album)
@@ -618,6 +619,7 @@ private fun HomeTab(
                                     overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 2.dp),
                                 )
                             }
                         }
