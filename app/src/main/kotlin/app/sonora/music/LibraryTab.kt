@@ -3,6 +3,7 @@ package app.sonora.music
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,16 @@ internal fun groupTracksByAlbum(tracks: List<Track>): List<Pair<String, List<Tra
         .map { entry -> entry.key to entry.value }
         .sortedBy { (name, _) -> name.lowercase() }
 
+internal fun filterLibraryTracks(tracks: List<Track>, query: String): List<Track> {
+    val normalized = query.trim().lowercase()
+    if (normalized.isEmpty()) return tracks
+    return tracks.filter { track ->
+        track.title.lowercase().contains(normalized) ||
+            track.artist.lowercase().contains(normalized) ||
+            track.album?.lowercase()?.contains(normalized) == true
+    }
+}
+
 @Composable
 internal fun LibraryTab(
     uiState: PlaybackUiState,
@@ -73,6 +86,7 @@ internal fun LibraryTab(
 ) {
     var section by rememberSaveable { mutableStateOf(SECTION_GROUPS) }
     var sectionKey by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
 
     fun goBack() {
         section = when (section) {
@@ -85,7 +99,7 @@ internal fun LibraryTab(
 
     BackHandler(enabled = section != SECTION_GROUPS) { goBack() }
 
-    val tracks = uiState.tracks
+    val tracks = filterLibraryTracks(uiState.tracks, query)
     val artists = groupTracksByArtist(tracks)
     val albums = groupTracksByAlbum(tracks)
 
@@ -112,6 +126,15 @@ internal fun LibraryTab(
             )
         }
 
+        if (section == SECTION_GROUPS || section == SECTION_SONGS) {
+            item {
+                LibrarySearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                )
+            }
+        }
+
         if (section != SECTION_GROUPS && (section == SECTION_SONGS ||
                 section == SECTION_ARTIST_DETAIL || section == SECTION_ALBUM_DETAIL)
         ) {
@@ -127,7 +150,11 @@ internal fun LibraryTab(
             if (detailTracks.isEmpty()) {
                 item {
                     Text(
-                        text = "No audio files found.",
+                        text = if (query.isBlank()) {
+                            "No audio files found."
+                        } else {
+                            "No songs match your search."
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
@@ -192,7 +219,11 @@ internal fun LibraryTab(
                 if (!uiState.isLoading && uiState.errorMessage == null && tracks.isEmpty()) {
                     item {
                         Text(
-                            text = "No audio files found on this device yet.",
+                            text = if (query.isBlank()) {
+                                "No audio files found on this device yet."
+                            } else {
+                                "No songs match your search."
+                            },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 24.dp),
@@ -256,6 +287,57 @@ internal fun LibraryTab(
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibrarySearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 12.dp),
+    ) {
+        SearchGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 6.dp),
+        ) {
+            if (query.isEmpty()) {
+                Text(
+                    text = "Songs, artists, albums",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = "Search library" },
+            )
+        }
+        if (query.isNotEmpty()) {
+            IconButton(onClick = { onQueryChange("") }) {
+                Text(
+                    text = "✕",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { contentDescription = "Clear library search" },
+                )
             }
         }
     }

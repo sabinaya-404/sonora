@@ -115,6 +115,14 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
             ).distinct()
         if (AudioPermissions.hasAudioPermission(context)) {
             viewModel.scan()
+            val notificationPermission = AudioPermissions.requiredNotificationPermissions()
+                .firstOrNull()
+            if (notificationPermission != null &&
+                context.checkSelfPermission(notificationPermission) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                permissionLauncher.launch(arrayOf(notificationPermission))
+            }
         } else {
             permissionLauncher.launch(permissions.toTypedArray())
         }
