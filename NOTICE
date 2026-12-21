@@ -13,3 +13,24 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+Third-party components
+
+Sonora includes or builds on the following third-party software. Their
+respective licenses apply to those components:
+
+- NewPipeExtractor (com.github.TeamNewPipe:NewPipeExtractor)
+  Copyright the NewPipeExtractor contributors.
+  Licensed under the GNU General Public License, version 3.0.
+- AndroidX libraries, Jetpack Compose, and related AndroidX dependencies
+  Copyright The Android Open Source Project.
+  Licensed under the Apache License, Version 2.0.
+- Media3 (androidx.media3)
+  Copyright The Android Open Source Project.
+  Licensed under the Apache License, Version 2.0.
+- Coil (io.coil-kt:coil-compose)
+  Copyright Coil contributors.
+  Licensed under the Apache License, Version 2.0.
+- Kotlinx Serialization and Coroutines
+  Copyright JetBrains s.r.o.
+  Licensed under the Apache License, Version 2.0.

@@ -8,7 +8,7 @@ full-bleed artwork, artwork-derived backgrounds, and a focused playback experien
 M3 local playback foundation plus the first provider and interface work: MediaStore
 discovery, Android 12+ media permissions, track metadata/artwork retrieval,
 Media3/ExoPlayer playback, a MediaSessionService, and queue/position persistence.
-The interface now uses an Apple Music-inspired tabbed shell (Library and Search)
+The interface now uses an Apple Music-inspired tabbed shell (Home, Library, and Search)
 with a mini-player, a full player screen, and a thin scrubber. YouTube Music search
 and playback are implemented in the `sources` module with NewPipeExtractor; see the
 playback notes below. Search and playback were verified on a physical phone
@@ -63,12 +63,17 @@ and on `sources` for the YouTube Music provider.
   alarms, notifications, and ringtones. Android 13+ uses `READ_MEDIA_AUDIO`; older
   devices use `READ_EXTERNAL_STORAGE` up to API 32. Notification permission is
   requested for media notifications.
-- Playback uses ExoPlayer with a `ContentDataSource` for local content, a
+- Playback uses ExoPlayer with a data-source factory that routes local `content://`
+  URIs to a content source and `https://` URIs to an HTTP source, a
   `MediaSessionService` with foreground service type `mediaPlayback`, and Media3
-  notification/lock-screen controls. Queue and playback position are persisted in
-  DataStore and restored when the playback service starts.
-- The current UI has Library and Search tabs, a mini-player, and a full player
-  screen with play/pause, next/previous, and seeking.
+  notification/lock-screen controls. Local queue and playback position are persisted
+  in DataStore and restored when the playback service starts. YouTube Music tracks
+  are not restored from the snapshot because their stream URLs expire; they appear
+  in Recents on Home instead.
+- The current UI has Home, Library, and Search tabs in a floating pill bar, a pill
+  mini-player (which collapses into circular buttons while scrolling), and a
+  full-screen player with full-bleed artwork. Home shows search entry points
+  (mood chips), recently played tracks, and trending songs.
 - YouTube Music uses NewPipeExtractor, which talks to YouTube's unofficial
   InnerTube API, deciphers stream signatures, and handles throttling parameters.
   Search requests song results, and playback resolves a fresh audio stream URL on
