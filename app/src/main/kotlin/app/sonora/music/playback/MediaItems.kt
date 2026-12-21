@@ -1,13 +1,13 @@
 package app.sonora.music.playback
 
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import app.sonora.model.Track
 
 fun Track.toMediaItem(mimeType: String? = null): MediaItem {
     val audioUri = audioUri ?: error("Track has no audio URI: $id")
-    val uri = Uri.parse(audioUri)
+    val uri = audioUri.toUri()
     return MediaItem.Builder()
         .setMediaId(id)
         .setUri(uri)
@@ -19,7 +19,7 @@ fun Track.toMediaItem(mimeType: String? = null): MediaItem {
                 .setAlbumTitle(album)
                 .setTrackNumber(trackNumber)
                 .setDiscNumber(discNumber)
-                .setArtworkUri(artworkUri?.let { Uri.parse(it) })
+                .setArtworkUri(artworkUri?.toUri())
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .build(),
