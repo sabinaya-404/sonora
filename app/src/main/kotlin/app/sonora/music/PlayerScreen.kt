@@ -215,11 +215,29 @@ internal fun FullPlayerScreen(
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                TrackOverflowMenu(
-                    track = track,
-                    onPlayNext = onPlayNext,
-                    onAddToQueue = onAddToQueue,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    StarGlyph(color = Color.White, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.size(10.dp))
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TrackOverflowMenu(
+                        track = track,
+                        onPlayNext = onPlayNext,
+                        onAddToQueue = onAddToQueue,
+                    )
+                }
             }
 
             TrackArtwork(
@@ -235,21 +253,36 @@ internal fun FullPlayerScreen(
 
             Spacer(Modifier.height(24.dp + artworkSpacer))
 
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = track.artist,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White.copy(alpha = 0.7f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TrackArtwork(
+                    track.artworkUri,
+                    artwork,
+                    Modifier.size(40.dp),
+                    cornerRadiusDp = 6,
+                    upscale = true,
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp),
+                ) {
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = track.artist,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             if (errorMessage != null) {
                 Text(
                     text = errorMessage,
