@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,7 +66,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sonora.model.Track
@@ -116,11 +115,13 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 isPlaying = uiState.isPlaying,
                 positionMs = uiState.positionMs,
                 durationMs = uiState.durationMs,
+                volume = uiState.volume,
                 onClose = { showFullPlayer = false },
                 onToggle = viewModel::togglePlayback,
                 onNext = viewModel::next,
                 onPrevious = viewModel::previous,
                 onSeek = viewModel::seekTo,
+                onVolumeChange = viewModel::setVolume,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -609,105 +610,199 @@ private fun FullPlayerScreen(
     isPlaying: Boolean,
     positionMs: Long,
     durationMs: Long,
+    volume: Float,
     onClose: () -> Unit,
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onSeek: (Long) -> Unit,
+    onVolumeChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
+    Box(modifier = modifier) {
+        ArtworkBackdrop(artworkUri = track.artworkUri, artwork = artwork)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.45f to Color.Black.copy(alpha = 0.2f),
+                        1f to Color.Black.copy(alpha = 0.92f),
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp)
+                .padding(top = 8.dp, bottom = 20.dp),
         ) {
             IconButton(onClick = onClose) {
-                Text(
-                    text = "⌄",
-                    fontSize = 28.sp,
+                ChevronDownGlyph(
+                    color = Color.White,
                     modifier = Modifier.semantics { contentDescription = "Close player" },
                 )
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "Now Playing",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.size(48.dp))
-        }
 
-        TrackArtwork(
-            artworkUri = track.artworkUri,
-            artworkBitmap = artwork,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-        )
+            Spacer(Modifier.weight(1f))
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = track.title,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
+                color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = listOfNotNull(track.artist, track.album).joinToString(" • "),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = track.artist,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White.copy(alpha = 0.7f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+
+            Spacer(Modifier.height(20.dp))
+            SeekSlider(
+                trackId = track.id,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                onSeek = onSeek,
+                showRemaining = true,
+                trackColor = Color.White,
+                labelColor = Color.White.copy(alpha = 0.7f),
+            )
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                IconButton(onClick = onPrevious) {
+                    PreviousGlyph(
+                        color = Color.White,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .semantics { contentDescription = "Previous" },
+                    )
+                }
+                Spacer(Modifier.size(32.dp))
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggle)
+                        .semantics {
+                            contentDescription = if (isPlaying) "Pause" else "Play"
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isPlaying) {
+                        PauseGlyph(color = Color.White, modifier = Modifier.size(36.dp))
+                    } else {
+                        PlayGlyph(color = Color.White, modifier = Modifier.size(36.dp))
+                    }
+                }
+                Spacer(Modifier.size(32.dp))
+                IconButton(onClick = onNext) {
+                    NextGlyph(
+                        color = Color.White,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .semantics { contentDescription = "Next" },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SpeakerGlyph(color = Color.White.copy(alpha = 0.7f))
+                VolumeBar(
+                    volume = volume,
+                    onVolumeChange = onVolumeChange,
+                    modifier = Modifier.weight(1f),
+                )
+                SpeakerGlyph(color = Color.White.copy(alpha = 0.7f))
+            }
         }
+    }
+}
 
-        SeekSlider(
-            trackId = track.id,
-            positionMs = positionMs,
-            durationMs = durationMs,
-            onSeek = onSeek,
-        )
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            IconButton(onClick = onPrevious) {
-                Text(
-                    text = "|◀",
-                    fontSize = 26.sp,
-                    modifier = Modifier.semantics { contentDescription = "Previous" },
+@Composable
+private fun ArtworkBackdrop(artworkUri: String?, artwork: Bitmap?) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        when {
+            artworkUri != null && artworkUri.startsWith("http") -> {
+                AsyncImage(
+                    model = artworkUri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
-            Spacer(Modifier.size(24.dp))
-            IconButton(
-                onClick = onToggle,
-                modifier = Modifier.size(72.dp),
-            ) {
-                Text(
-                    text = if (isPlaying) "❚❚" else "▶",
-                    fontSize = 36.sp,
-                    modifier = Modifier.semantics {
-                        contentDescription = if (isPlaying) "Pause" else "Play"
+            artwork != null -> {
+                Image(
+                    bitmap = artwork.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VolumeBar(
+    volume: Float,
+    onVolumeChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .height(24.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    onVolumeChange((offset.x / size.width).coerceIn(0f, 1f))
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        onVolumeChange((offset.x / size.width).coerceIn(0f, 1f))
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        onVolumeChange((change.position.x / size.width).coerceIn(0f, 1f))
+                        change.consume()
                     },
                 )
-            }
-            Spacer(Modifier.size(24.dp))
-            IconButton(onClick = onNext) {
-                Text(
-                    text = "▶|",
-                    fontSize = 26.sp,
-                    modifier = Modifier.semantics { contentDescription = "Next" },
-                )
-            }
-        }
+            },
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color.White.copy(alpha = 0.3f)),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .width(maxWidth * volume.coerceIn(0f, 1f))
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color.White),
+        )
     }
 }
 
@@ -717,6 +812,9 @@ private fun SeekSlider(
     positionMs: Long,
     durationMs: Long,
     onSeek: (Long) -> Unit,
+    showRemaining: Boolean = false,
+    trackColor: Color = MaterialTheme.colorScheme.onSurface,
+    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     var dragFraction by remember(trackId) { mutableStateOf<Float?>(null) }
     val fraction = dragFraction
@@ -725,12 +823,11 @@ private fun SeekSlider(
         } else {
             0f
         }
-    val trackColor = MaterialTheme.colorScheme.onSurface
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = formatDuration(positionMs),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = labelColor,
         )
         Spacer(Modifier.size(8.dp))
         BoxWithConstraints(
@@ -796,9 +893,13 @@ private fun SeekSlider(
         }
         Spacer(Modifier.size(8.dp))
         Text(
-            text = formatDuration(durationMs),
+            text = if (showRemaining) {
+                "-" + formatDuration((durationMs - positionMs).coerceAtLeast(0L))
+            } else {
+                formatDuration(durationMs)
+            },
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = labelColor,
         )
     }
 }

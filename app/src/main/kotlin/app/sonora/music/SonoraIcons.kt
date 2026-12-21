@@ -156,6 +156,41 @@ fun PreviousGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun SpeakerGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val stroke = 1.8.dp.toPx()
+        val body = Path().apply {
+            moveTo(size.width * 0.1f, size.height * 0.38f)
+            lineTo(size.width * 0.28f, size.height * 0.38f)
+            lineTo(size.width * 0.46f, size.height * 0.2f)
+            lineTo(size.width * 0.46f, size.height * 0.8f)
+            lineTo(size.width * 0.28f, size.height * 0.62f)
+            lineTo(size.width * 0.1f, size.height * 0.62f)
+            close()
+        }
+        drawPath(body, color)
+        drawArc(
+            color = color,
+            startAngle = -45f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(size.width * 0.42f, size.height * 0.3f),
+            size = Size(size.width * 0.32f, size.height * 0.4f),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = color,
+            startAngle = -45f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(size.width * 0.42f, size.height * 0.16f),
+            size = Size(size.width * 0.5f, size.height * 0.68f),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+    }
+}
+
+@Composable
 fun ChevronDownGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         val path = Path().apply {

@@ -39,6 +39,7 @@ data class PlaybackUiState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val artwork: Bitmap? = null,
+    val volume: Float = 1f,
     val searchResults: List<Track> = emptyList(),
     val isSearching: Boolean = false,
     val searchErrorMessage: String? = null,
@@ -210,6 +211,12 @@ class PlaybackViewModel(
         mediaController?.seekTo(positionMs.coerceAtLeast(0L))
     }
 
+    fun setVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        mediaController?.volume = clamped
+        _uiState.update { it.copy(volume = clamped) }
+    }
+
     override fun onCleared() {
         mediaController?.release()
         mediaController = null
@@ -249,6 +256,7 @@ class PlaybackViewModel(
                     .takeIf { it != C.TIME_UNSET }
                     ?.coerceAtLeast(0L)
                     ?: 0L,
+                volume = controller.volume,
             )
         }
 
