@@ -182,7 +182,9 @@ internal fun FullPlayerScreen(
         }
     }
 
-    Box(modifier = modifier) {
+    BoxWithConstraints(modifier = modifier) {
+        val artworkHeight = maxWidth - 48.dp
+        val artworkSpacer = (maxHeight - artworkHeight - 380.dp).coerceIn(0.dp, 200.dp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -231,7 +233,7 @@ internal fun FullPlayerScreen(
                 upscale = true,
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.dp + artworkSpacer))
 
             Text(
                 text = track.title,
