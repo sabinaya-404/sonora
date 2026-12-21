@@ -536,9 +536,11 @@ class PlaybackViewModel(
         val controller = mediaController ?: return
         _positionMs.value = controller.currentPosition.coerceAtLeast(0L)
         val track = controller.currentMediaItem?.toTrack(controller.duration)
+        val trackId = track?.id
         _uiState.update {
             it.copy(
                 currentTrack = track,
+                errorMessage = if (trackId != artworkTrackId) null else it.errorMessage,
                 isPlaying = controller.isPlaying,
                 isBuffering = controller.playbackState == Player.STATE_BUFFERING,
                 isShuffleEnabled = controller.shuffleModeEnabled,
@@ -551,7 +553,6 @@ class PlaybackViewModel(
             )
         }
 
-        val trackId = track?.id
         if (trackId != artworkTrackId) {
             artworkTrackId = trackId
             viewModelScope.launch {

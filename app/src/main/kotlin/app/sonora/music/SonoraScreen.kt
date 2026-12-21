@@ -230,6 +230,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         artwork = uiState.artwork,
                         isPlaying = uiState.isPlaying,
                         isBuffering = uiState.isBuffering,
+                        errorMessage = uiState.errorMessage,
                         isShuffleEnabled = uiState.isShuffleEnabled,
                         repeatMode = uiState.repeatMode,
                         positionFlow = viewModel.positionMs,
@@ -269,14 +270,14 @@ private fun BottomBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF1C1C1E))
+            .background(MaterialTheme.colorScheme.surface)
             .navigationBarsPadding(),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(0.5.dp)
-                .background(Color.White.copy(alpha = 0.12f)),
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         )
         if (track != null) {
             MiniPlayerRow(

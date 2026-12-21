@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -193,6 +194,7 @@ internal fun SearchTab(
                             },
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
+                                .semantics { this.selected = selected }
                                 .clickable { onFilterSelected(filter) },
                         ) {
                             Text(

@@ -123,6 +123,7 @@ internal fun FullPlayerScreen(
     artwork: Bitmap?,
     isPlaying: Boolean,
     isBuffering: Boolean,
+    errorMessage: String? = null,
     isShuffleEnabled: Boolean,
     repeatMode: Int,
     positionFlow: kotlinx.coroutines.flow.StateFlow<Long>,
@@ -247,6 +248,14 @@ internal fun FullPlayerScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFFF9F9E),
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
 
             Spacer(Modifier.height(20.dp))
             SeekSlider(

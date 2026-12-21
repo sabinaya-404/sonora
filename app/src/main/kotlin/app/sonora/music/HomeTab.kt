@@ -147,6 +147,17 @@ internal fun HomeTab(
             }
         }
 
+        if (uiState.errorMessage != null) {
+            item {
+                Text(
+                    text = uiState.errorMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
+        }
+
         if (uiState.recents.isNotEmpty()) {
             item {
                 Text(
