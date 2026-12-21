@@ -4,9 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
@@ -14,7 +12,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -38,8 +35,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,7 +55,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -130,23 +126,12 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
     val homeListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
-    val activeListState = when (selectedTab) {
-        TAB_SEARCH -> searchListState
-        TAB_LIBRARY -> libraryListState
-        else -> homeListState
-    }
-    val collapsed by remember(activeListState) {
-        derivedStateOf {
-            activeListState.firstVisibleItemIndex > 0 ||
-                activeListState.firstVisibleItemScrollOffset > 40
-        }
-    }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         val tabContentPadding = PaddingValues(
             top = innerPadding.calculateTopPadding(),
             bottom = innerPadding.calculateBottomPadding() +
-                if (currentTrack != null) 150.dp else 86.dp,
+                if (currentTrack != null) 112.dp else 56.dp,
         )
         Box(modifier = Modifier.fillMaxSize()) {
             if (!showFullPlayer) {
@@ -214,40 +199,16 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (collapsed && currentTrack != null) {
-                    CollapsedChrome(
-                        track = currentTrack,
-                        artwork = uiState.artwork,
-                        isPlaying = uiState.isPlaying,
-                        onOpen = { showFullPlayer = true },
-                        onToggle = viewModel::togglePlayback,
-                        onHome = { selectedTab = TAB_HOME },
-                        onSearch = { selectedTab = TAB_SEARCH },
-                    )
-                } else {
-                    if (currentTrack != null) {
-                        MiniPlayerPill(
-                            track = currentTrack,
-                            artwork = uiState.artwork,
-                            isPlaying = uiState.isPlaying,
-                            onOpen = { showFullPlayer = true },
-                            onToggle = viewModel::togglePlayback,
-                        )
-                    }
-                    NavPill(
-                        selectedTab = selectedTab,
-                        onSelect = { selectedTab = it },
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    )
-                }
-            }
+                BottomBar(
+                    track = currentTrack,
+                    artwork = uiState.artwork,
+                    isPlaying = uiState.isPlaying,
+                    selectedTab = selectedTab,
+                    onOpen = { showFullPlayer = true },
+                    onToggle = viewModel::togglePlayback,
+                    onNext = viewModel::next,
+                    onSelect = { selectedTab = it },
+                )
             }
 
             AnimatedVisibility(
@@ -285,48 +246,52 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
 }
 
 @Composable
-private fun chromeSurfaceColor(): Color =
-    if (isSystemInDarkTheme()) Color(0xE81A1A1C) else MaterialTheme.colorScheme.surfaceVariant
-
-@Composable
-private fun chromeSelectedColor(): Color =
-    if (isSystemInDarkTheme()) Color(0xFF2C2C2E) else Color(0xFFE3E3E6)
-
-@Composable
-private fun chromeBorderColor(): Color =
-    if (isSystemInDarkTheme()) Color(0x1FFFFFFF) else Color(0x14000000)
-
-@Composable
-private fun NavPill(
+private fun BottomBar(
+    track: Track?,
+    artwork: Bitmap?,
+    isPlaying: Boolean,
     selectedTab: Int,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+    onNext: () -> Unit,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = chromeSurfaceColor(),
-        border = BorderStroke(1.dp, chromeBorderColor()),
-        shadowElevation = 8.dp,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF1C1C1E))
+            .navigationBarsPadding(),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NavPillItem(
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(Color.White.copy(alpha = 0.12f)),
+        )
+        if (track != null) {
+            MiniPlayerRow(
+                track = track,
+                artwork = artwork,
+                isPlaying = isPlaying,
+                onOpen = onOpen,
+                onToggle = onToggle,
+                onNext = onNext,
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            TabBarItem(
                 selected = selectedTab == TAB_HOME,
                 label = "Home",
                 onClick = { onSelect(TAB_HOME) },
                 modifier = Modifier.weight(1f),
             ) { color -> HomeGlyph(color) }
-            NavPillItem(
+            TabBarItem(
                 selected = selectedTab == TAB_LIBRARY,
                 label = "Library",
                 onClick = { onSelect(TAB_LIBRARY) },
                 modifier = Modifier.weight(1f),
             ) { color -> NoteGlyph(color) }
-            NavPillItem(
+            TabBarItem(
                 selected = selectedTab == TAB_SEARCH,
                 label = "Search",
                 onClick = { onSelect(TAB_SEARCH) },
@@ -337,203 +302,117 @@ private fun NavPill(
 }
 
 @Composable
-private fun NavPillItem(
+private fun TabBarItem(
     selected: Boolean,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: @Composable (Color) -> Unit,
 ) {
-    val iconColor = if (selected) {
+    val color = if (selected) {
         MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Box(
+    Column(
         modifier = modifier
-            .height(44.dp)
-            .clip(CircleShape)
-            .background(if (selected) chromeSelectedColor() else Color.Transparent)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .height(56.dp)
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        icon(iconColor)
+        icon(color)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+        )
     }
 }
 
 @Composable
-private fun MiniPlayerPill(
+private fun MiniPlayerRow(
     track: Track,
     artwork: Bitmap?,
     isPlaying: Boolean,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
+    onNext: () -> Unit,
 ) {
-    Surface(
-        shape = CircleShape,
-        color = chromeSurfaceColor(),
-        border = BorderStroke(1.dp, chromeBorderColor()),
-        shadowElevation = 8.dp,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(6.dp),
+                .weight(1f)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onOpen,
+                )
+                .pointerInput(onOpen) {
+                    var totalDrag = 0f
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, dragAmount ->
+                            totalDrag += dragAmount
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            if (totalDrag < -80f) onOpen()
+                            totalDrag = 0f
+                        },
+                        onDragCancel = { totalDrag = 0f },
+                    )
+                },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpen)
-                    .pointerInput(onOpen) {
-                        var totalDrag = 0f
-                        detectVerticalDragGestures(
-                            onVerticalDrag = { change, dragAmount ->
-                                totalDrag += dragAmount
-                                change.consume()
-                            },
-                            onDragEnd = {
-                                if (totalDrag < -80f) onOpen()
-                                totalDrag = 0f
-                            },
-                            onDragCancel = { totalDrag = 0f },
-                        )
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TrackArtwork(track.artworkUri, artwork, Modifier.size(44.dp))
-                Column(modifier = Modifier.padding(horizontal = 10.dp)) {
-                    Text(
-                        text = track.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = track.artist,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            IconButton(onClick = onToggle) {
-                if (isPlaying) {
-                    PauseGlyph(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { contentDescription = "Pause" },
-                    )
-                } else {
-                    PlayGlyph(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { contentDescription = "Play" },
-                    )
-                }
+            TrackArtwork(track.artworkUri, artwork, Modifier.size(40.dp))
+            Column(modifier = Modifier.padding(horizontal = 10.dp)) {
+                Text(
+                    text = track.title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = track.artist,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun CollapsedChrome(
-    track: Track,
-    artwork: Bitmap?,
-    isPlaying: Boolean,
-    onOpen: () -> Unit,
-    onToggle: () -> Unit,
-    onHome: () -> Unit,
-    onSearch: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        ChromeCircleButton(label = "Home", onClick = onHome) { color ->
-            HomeGlyph(color)
+        IconButton(onClick = onNext) {
+            NextGlyph(
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { contentDescription = "Next track" },
+            )
         }
-        Surface(
-            shape = CircleShape,
-            color = chromeSurfaceColor(),
-            border = BorderStroke(1.dp, chromeBorderColor()),
-            shadowElevation = 8.dp,
-            modifier = Modifier.weight(1f),
-        ) {
-            Row(
-                modifier = Modifier.padding(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(CircleShape)
-                        .clickable(onClick = onOpen),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TrackArtwork(track.artworkUri, artwork, Modifier.size(40.dp))
-                    Column(modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Text(
-                            text = track.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = track.artist,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                IconButton(onClick = onToggle) {
-                    if (isPlaying) {
-                        PauseGlyph(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.semantics { contentDescription = "Pause" },
-                        )
-                    } else {
-                        PlayGlyph(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.semantics { contentDescription = "Play" },
-                        )
-                    }
-                }
+        IconButton(onClick = onToggle) {
+            if (isPlaying) {
+                PauseGlyph(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { contentDescription = "Pause" },
+                )
+            } else {
+                PlayGlyph(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { contentDescription = "Play" },
+                )
             }
-        }
-        ChromeCircleButton(label = "Search", onClick = onSearch) { color ->
-            SearchGlyph(color)
-        }
-    }
-}
-
-@Composable
-private fun ChromeCircleButton(
-    label: String,
-    onClick: () -> Unit,
-    content: @Composable (Color) -> Unit,
-) {
-    Surface(
-        shape = CircleShape,
-        color = chromeSurfaceColor(),
-        border = BorderStroke(1.dp, chromeBorderColor()),
-        shadowElevation = 8.dp,
-        modifier = Modifier.size(52.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(onClick = onClick)
-                .semantics { contentDescription = label },
-            contentAlignment = Alignment.Center,
-        ) {
-            content(MaterialTheme.colorScheme.onSurface)
         }
     }
 }
