@@ -10,6 +10,8 @@ import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.search.SearchExtractor
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.IOException
 
@@ -28,13 +30,20 @@ class YouTubeMusicSource : MusicSource {
     )
     override val isAvailable: Boolean = true
 
+    // Serializes search/next-page calls so pagination state below is never
+    // read or written by two queries at once (e.g. a cancelled stale search
+    // finishing after a newer one has started).
+    private val searchMutex = Mutex()
     private var lastExtractor: SearchExtractor? = null
     private var lastNextPage: Page? = null
 
     override suspend fun search(query: String, limit: Int): SearchPage =
         search(query, limit, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS)
 
-    suspend fun search(query: String, limit: Int, contentFilter: String): SearchPage {
+    suspend fun search(query: String, limit: Int, contentFilter: String): SearchPage =
+        searchMutex.withLock { searchUnlocked(query, limit, contentFilter) }
+
+    private suspend fun searchUnlocked(query: String, limit: Int, contentFilter: String): SearchPage {
         val trimmed = query.trim()
         if (trimmed.isEmpty() || limit <= 0) return SearchPage(emptyList())
 
@@ -55,7 +64,10 @@ class YouTubeMusicSource : MusicSource {
         }
     }
 
-    override suspend fun searchNextPage(): SearchPage {
+    override suspend fun searchNextPage(): SearchPage =
+        searchMutex.withLock { nextPageUnlocked() }
+
+    private suspend fun nextPageUnlocked(): SearchPage {
         val extractor = lastExtractor ?: return SearchPage(emptyList())
         val nextPage = lastNextPage ?: return SearchPage(emptyList())
         return try {
