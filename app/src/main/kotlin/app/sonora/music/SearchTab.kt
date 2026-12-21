@@ -33,7 +33,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -188,7 +190,7 @@ internal fun SearchTab(
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = if (selected) {
-                                MaterialTheme.colorScheme.onSurface
+                                MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.surfaceVariant
                             },
@@ -202,7 +204,7 @@ internal fun SearchTab(
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.background
+                                    MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -244,7 +246,13 @@ internal fun SearchTab(
             }
         }
 
-        items(uiState.searchResults, key = { track -> track.id }) { track ->
+        itemsIndexed(uiState.searchResults, key = { _, track -> track.id }) { index, track ->
+            if (index > 0) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(start = 84.dp),
+                )
+            }
             ListItem(
                 headlineContent = {
                     Text(
