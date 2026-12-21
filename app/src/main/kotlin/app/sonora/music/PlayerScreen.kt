@@ -4,6 +4,11 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -97,6 +102,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+
+private data class ArtworkState(
+    val id: String,
+    val uri: String?,
+    val bitmap: Bitmap?,
+)
 
 internal fun averageTintColor(
     pixels: IntArray,
@@ -253,16 +264,27 @@ internal fun FullPlayerScreen(
                 }
             }
 
-            TrackArtwork(
-                track.artworkUri,
-                artwork,
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .padding(top = 8.dp),
-                cornerRadiusDp = 10,
-                upscale = true,
-            )
+            val artworkState = ArtworkState(track.id, track.artworkUri, artwork)
+            AnimatedContent(
+                targetState = artworkState,
+                contentKey = { state -> state.id },
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(durationMillis = 240)) togetherWith
+                        fadeOut(animationSpec = tween(durationMillis = 160))
+                },
+                label = "artwork",
+            ) { state ->
+                TrackArtwork(
+                    state.uri,
+                    state.bitmap,
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .padding(top = 8.dp),
+                    cornerRadiusDp = 10,
+                    upscale = true,
+                )
+            }
 
             Spacer(Modifier.height(24.dp + artworkSpacer))
 
