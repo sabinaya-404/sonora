@@ -1,6 +1,5 @@
 package app.sonora.designsystem
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -8,7 +7,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val SonoraLightColors = lightColorScheme(
     primary = Color(0xFFFA2D48),
@@ -52,14 +54,25 @@ val SonoraShapes = Shapes(
     extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
 )
 
+private val SonoraTypography = Typography(
+    headlineLarge = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold),
+    headlineMedium = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+    titleMedium = TextStyle(fontSize = 17.sp),
+    titleSmall = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+    bodyMedium = TextStyle(fontSize = 15.sp),
+    bodySmall = TextStyle(fontSize = 13.sp),
+    labelSmall = TextStyle(fontSize = 10.sp),
+)
+
 @Composable
 fun SonoraTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) SonoraDarkColors else SonoraLightColors,
-        typography = Typography(),
+        typography = SonoraTypography,
         shapes = SonoraShapes,
         content = content,
     )
