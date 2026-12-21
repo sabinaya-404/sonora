@@ -143,6 +143,11 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
     }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
+        val tabContentPadding = PaddingValues(
+            top = innerPadding.calculateTopPadding(),
+            bottom = innerPadding.calculateBottomPadding() +
+                if (currentTrack != null) 150.dp else 86.dp,
+        )
         Box(modifier = Modifier.fillMaxSize()) {
             if (!showFullPlayer) {
             if (selectedTab == TAB_HOME) {
@@ -158,7 +163,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     },
                     onPlayTrack = viewModel::playTrack,
                     listState = homeListState,
-                    contentPadding = innerPadding,
+                    contentPadding = tabContentPadding,
                 )
             } else if (selectedTab == TAB_SEARCH) {
                 SearchTab(
@@ -178,7 +183,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     onAddToQueue = viewModel::addToQueue,
                     onPlayTrack = viewModel::playTrack,
                     listState = searchListState,
-                    contentPadding = innerPadding,
+                    contentPadding = tabContentPadding,
                 )
             } else {
                 LibraryTab(
@@ -198,7 +203,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     onAddToQueue = viewModel::addToQueue,
                     onPlayTrack = viewModel::playTrack,
                     listState = libraryListState,
-                    contentPadding = innerPadding,
+                    contentPadding = tabContentPadding,
                 )
             }
 
@@ -207,10 +212,10 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 visible = !showFullPlayer,
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 10.dp),
