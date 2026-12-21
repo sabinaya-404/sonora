@@ -76,6 +76,8 @@ data class PlaybackUiState(
     val artwork: Bitmap? = null,
     val volume: Float = 1f,
     val recents: List<Track> = emptyList(),
+    val isConnecting: Boolean = true,
+    val connectionError: String? = null,
     val homeSections: List<HomeSection> = emptyList(),
     val isLoadingHome: Boolean = false,
     val homeErrorMessage: String? = null,
@@ -104,11 +106,32 @@ class PlaybackViewModel(
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
 
     private var mediaController: MediaController? = null
+    private var connecting = false
+    private var connectAttempt = 0
     private var artworkTrackId: String? = null
     private var pendingTrack: Track? = null
     private var searchJob: Job? = null
     private var moreJob: Job? = null
     private var playJob: Job? = null
+
+    // Declared before init: connect() runs during construction and needs it.
+    private val controllerCallback = object : MediaController.Listener {
+        override fun onDisconnected(controller: MediaController) {
+            if (controller !== mediaController) return
+            controller.removeListener(playerListener)
+            controller.release()
+            mediaController = null
+            _uiState.update {
+                it.copy(
+                    currentTrack = null,
+                    isPlaying = false,
+                    isBuffering = false,
+                    isConnecting = false,
+                    connectionError = "Playback disconnected.",
+                )
+            }
+        }
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -489,6 +512,8 @@ class PlaybackViewModel(
     }
 
     override fun onCleared() {
+        connectAttempt++
+        connecting = false
         mediaController?.removeListener(playerListener)
         mediaController?.release()
         mediaController = null
@@ -496,22 +521,47 @@ class PlaybackViewModel(
         super.onCleared()
     }
 
+    fun retryConnection() {
+        if (mediaController != null || connecting) return
+        connect()
+    }
+
     private fun connect() {
+        if (mediaController != null || connecting) return
+        connecting = true
+        val attempt = ++connectAttempt
+        _uiState.update { it.copy(isConnecting = true, connectionError = null) }
         val context = getApplication<Application>()
         val token = SessionToken(context, ComponentName(context, SonoraPlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val future = MediaController.Builder(context, token)
+            .setListener(controllerCallback)
+            .buildAsync()
         future.addListener({
             val controller = try {
                 future.get()
             } catch (_: Exception) {
+                null
+            }
+            connecting = false
+            val isCurrent = scope.isActive && attempt == connectAttempt
+            if (controller == null) {
+                if (isCurrent) {
+                    _uiState.update {
+                        it.copy(
+                            isConnecting = false,
+                            connectionError = "Playback service is unavailable.",
+                        )
+                    }
+                }
                 return@addListener
             }
-            if (!scope.isActive) {
+            if (!isCurrent) {
                 controller.release()
                 return@addListener
             }
             mediaController = controller
             controller.addListener(playerListener)
+            _uiState.update { it.copy(isConnecting = false, connectionError = null) }
             refresh()
             pendingTrack?.let { pending ->
                 pendingTrack = null
