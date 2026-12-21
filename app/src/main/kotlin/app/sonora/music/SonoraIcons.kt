@@ -121,18 +121,16 @@ fun PauseGlyph(color: Color, modifier: Modifier = Modifier) {
 fun NextGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         val path = Path().apply {
-            moveTo(size.width * 0.2f, size.height * 0.2f)
-            lineTo(size.width * 0.68f, size.height * 0.5f)
-            lineTo(size.width * 0.2f, size.height * 0.8f)
+            moveTo(size.width * 0.06f, size.height * 0.2f)
+            lineTo(size.width * 0.44f, size.height * 0.5f)
+            lineTo(size.width * 0.06f, size.height * 0.8f)
+            close()
+            moveTo(size.width * 0.46f, size.height * 0.2f)
+            lineTo(size.width * 0.84f, size.height * 0.5f)
+            lineTo(size.width * 0.46f, size.height * 0.8f)
             close()
         }
         drawPath(path, color)
-        drawRoundRect(
-            color,
-            topLeft = Offset(size.width * 0.72f, size.height * 0.2f),
-            size = Size(size.width * 0.1f, size.height * 0.6f),
-            cornerRadius = CornerRadius(size.width * 0.05f),
-        )
     }
 }
 
@@ -140,18 +138,16 @@ fun NextGlyph(color: Color, modifier: Modifier = Modifier) {
 fun PreviousGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         val path = Path().apply {
-            moveTo(size.width * 0.8f, size.height * 0.2f)
-            lineTo(size.width * 0.32f, size.height * 0.5f)
-            lineTo(size.width * 0.8f, size.height * 0.8f)
+            moveTo(size.width * 0.94f, size.height * 0.2f)
+            lineTo(size.width * 0.56f, size.height * 0.5f)
+            lineTo(size.width * 0.94f, size.height * 0.8f)
+            close()
+            moveTo(size.width * 0.54f, size.height * 0.2f)
+            lineTo(size.width * 0.16f, size.height * 0.5f)
+            lineTo(size.width * 0.54f, size.height * 0.8f)
             close()
         }
         drawPath(path, color)
-        drawRoundRect(
-            color,
-            topLeft = Offset(size.width * 0.18f, size.height * 0.2f),
-            size = Size(size.width * 0.1f, size.height * 0.6f),
-            cornerRadius = CornerRadius(size.width * 0.05f),
-        )
     }
 }
 
