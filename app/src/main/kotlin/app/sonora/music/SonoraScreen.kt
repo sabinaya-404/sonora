@@ -9,7 +9,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,34 +127,6 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
     BackHandler(enabled = showFullPlayer) { showFullPlayer = false }
 
     val currentTrack = uiState.currentTrack
-    if (showFullPlayer && currentTrack != null) {
-        Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
-            FullPlayerScreen(
-                track = currentTrack,
-                artwork = uiState.artwork,
-                isPlaying = uiState.isPlaying,
-                isBuffering = uiState.isBuffering,
-                isShuffleEnabled = uiState.isShuffleEnabled,
-                repeatMode = uiState.repeatMode,
-                positionFlow = viewModel.positionMs,
-                durationMs = uiState.durationMs,
-                volume = uiState.volume,
-                onClose = { showFullPlayer = false },
-                onToggle = viewModel::togglePlayback,
-                onNext = viewModel::next,
-                onPrevious = viewModel::previous,
-                onSeek = viewModel::seekTo,
-                onVolumeChange = viewModel::setVolume,
-                onToggleShuffle = viewModel::toggleShuffle,
-                onCycleRepeat = viewModel::cycleRepeatMode,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            )
-        }
-        return
-    }
-
     val homeListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
@@ -166,6 +144,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
+            if (!showFullPlayer) {
             if (selectedTab == TAB_HOME) {
                 HomeTab(
                     uiState = uiState,
@@ -223,6 +202,12 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 )
             }
 
+            }
+            AnimatedVisibility(
+                visible = !showFullPlayer,
+                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+            ) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -255,6 +240,38 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         selectedTab = selectedTab,
                         onSelect = { selectedTab = it },
                         modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
+                }
+            }
+            }
+
+            AnimatedVisibility(
+                visible = showFullPlayer && currentTrack != null,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            ) {
+                currentTrack?.let { track ->
+                    FullPlayerScreen(
+                        track = track,
+                        artwork = uiState.artwork,
+                        isPlaying = uiState.isPlaying,
+                        isBuffering = uiState.isBuffering,
+                        isShuffleEnabled = uiState.isShuffleEnabled,
+                        repeatMode = uiState.repeatMode,
+                        positionFlow = viewModel.positionMs,
+                        durationMs = uiState.durationMs,
+                        volume = uiState.volume,
+                        onClose = { showFullPlayer = false },
+                        onToggle = viewModel::togglePlayback,
+                        onNext = viewModel::next,
+                        onPrevious = viewModel::previous,
+                        onSeek = viewModel::seekTo,
+                        onVolumeChange = viewModel::setVolume,
+                        onToggleShuffle = viewModel::toggleShuffle,
+                        onCycleRepeat = viewModel::cycleRepeatMode,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
                     )
                 }
             }
@@ -364,7 +381,21 @@ private fun MiniPlayerPill(
                 modifier = Modifier
                     .weight(1f)
                     .clip(CircleShape)
-                    .clickable(onClick = onOpen),
+                    .clickable(onClick = onOpen)
+                    .pointerInput(onOpen) {
+                        var totalDrag = 0f
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dragAmount ->
+                                totalDrag += dragAmount
+                                change.consume()
+                            },
+                            onDragEnd = {
+                                if (totalDrag < -80f) onOpen()
+                                totalDrag = 0f
+                            },
+                            onDragCancel = { totalDrag = 0f },
+                        )
+                    },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TrackArtwork(track.artworkUri, artwork, Modifier.size(44.dp))
