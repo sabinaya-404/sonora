@@ -335,6 +335,7 @@ private fun TabBarItem(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = color,
+            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }
