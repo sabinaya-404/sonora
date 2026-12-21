@@ -155,8 +155,9 @@ internal fun ShimmerBox(
         ),
         label = "shimmerShift",
     )
-    val base = MaterialTheme.colorScheme.surfaceVariant
-    val highlight = MaterialTheme.colorScheme.surface
+    val dark = isSystemInDarkTheme()
+    val base = if (dark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFE8E8ED)
+    val highlight = if (dark) Color(0xFF3A3A3C) else Color(0xFFF7F7FA)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius.dp))
