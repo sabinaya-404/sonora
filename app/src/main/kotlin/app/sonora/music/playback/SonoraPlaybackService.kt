@@ -8,8 +8,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -32,21 +30,9 @@ class SonoraPlaybackService : MediaSessionService() {
     private class RoutingDataSourceFactory(
         context: Context,
     ) : DataSource.Factory {
-        private val delegate = DefaultDataSource.Factory(
-            context,
-            DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(true)
-                .setDefaultRequestProperties(
-                    mapOf("User-Agent" to STREAM_USER_AGENT),
-                ),
-        )
+        private val delegateFactory = ResolvingDataSource.createFactory(context)
 
-        override fun createDataSource(): DataSource = delegate.createDataSource()
-
-        private companion object {
-            const val STREAM_USER_AGENT =
-                "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 14) gzip"
-        }
+        override fun createDataSource(): DataSource = delegateFactory.createDataSource()
     }
 
     private lateinit var repository: LocalMusicRepository

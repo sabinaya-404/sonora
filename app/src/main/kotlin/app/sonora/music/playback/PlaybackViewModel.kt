@@ -241,30 +241,23 @@ class PlaybackViewModel(
         }
         pendingTrack = null
         playJob?.cancel()
-        playJob = viewModelScope.launch {
-            try {
-                val stream = withContext(Dispatchers.IO) {
-                    youTubeSource.resolveAudioStream(track.id)
-                }
-                ensureActive()
-                Log.i("SonoraPlayback", "Resolved ${track.id} mime=${stream.mimeType}")
-                recentStore.record(track)
-                _uiState.update { it.copy(errorMessage = null, searchErrorMessage = null) }
-                val playable = track.copy(audioUri = stream.url)
-                controller.setMediaItems(listOf(playable.toMediaItem(stream.mimeType)), 0, 0)
-                controller.prepare()
-                controller.play()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Log.w("SonoraPlayback", "Failed to resolve stream for ${track.id}", error)
-                val message = if (error.message.orEmpty().contains("LOGIN_REQUIRED")) {
-                    "This track needs sign-in on YouTube and can't play here yet."
-                } else {
-                    "Could not start playback. Please try again."
-                }
-                _uiState.update { it.copy(searchErrorMessage = message) }
-            }
+        playJob = null
+        val queue = queueFor(track)
+        val index = queue.indexOfFirst { queued -> queued.id == track.id }.coerceAtLeast(0)
+        _uiState.update { it.copy(errorMessage = null, searchErrorMessage = null) }
+        viewModelScope.launch { recentStore.record(track) }
+        controller.setMediaItems(queue.map { queued -> queued.toQueueMediaItem() }, index, 0L)
+        controller.prepare()
+        controller.play()
+    }
+
+    private fun queueFor(track: Track): List<Track> {
+        val state = _uiState.value
+        return when {
+            state.searchResults.any { it.id == track.id } -> state.searchResults
+            state.homeTracks.any { it.id == track.id } -> state.homeTracks
+            state.recents.any { it.id == track.id } -> state.recents
+            else -> listOf(track)
         }
     }
 

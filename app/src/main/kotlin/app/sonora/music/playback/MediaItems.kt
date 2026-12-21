@@ -12,20 +12,37 @@ fun Track.toMediaItem(mimeType: String? = null): MediaItem {
         .setMediaId(id)
         .setUri(uri)
         .setMimeType(mimeType)
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle(album)
-                .setTrackNumber(trackNumber)
-                .setDiscNumber(discNumber)
-                .setArtworkUri(artworkUri?.toUri())
-                .setIsPlayable(true)
-                .setIsBrowsable(false)
-                .build(),
-        )
+        .setMediaMetadata(mediaMetadata())
         .build()
 }
+
+/**
+ * Queue-ready item: YouTube tracks use a `ytstream://` placeholder URI that
+ * the playback service resolves to a fresh stream URL on demand.
+ */
+fun Track.toQueueMediaItem(): MediaItem {
+    if (!id.startsWith("yt:")) return toMediaItem()
+    val videoId = id.removePrefix("yt:")
+    return MediaItem.Builder()
+        .setMediaId(id)
+        .setUri("$YOUTUBE_STREAM_SCHEME://$videoId".toUri())
+        .setMediaMetadata(mediaMetadata())
+        .build()
+}
+
+private const val YOUTUBE_STREAM_SCHEME = "ytstream"
+
+private fun Track.mediaMetadata(): MediaMetadata =
+    MediaMetadata.Builder()
+        .setTitle(title)
+        .setArtist(artist)
+        .setAlbumTitle(album)
+        .setTrackNumber(trackNumber)
+        .setDiscNumber(discNumber)
+        .setArtworkUri(artworkUri?.toUri())
+        .setIsPlayable(true)
+        .setIsBrowsable(false)
+        .build()
 
 fun MediaItem.toTrack(durationMs: Long): Track {
     val metadata = mediaMetadata
