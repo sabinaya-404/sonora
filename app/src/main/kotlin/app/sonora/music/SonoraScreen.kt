@@ -10,6 +10,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -206,8 +209,16 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
             }
             AnimatedVisibility(
                 visible = !showFullPlayer,
-                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+                enter = fadeIn(animationSpec = tween(durationMillis = 180)) +
+                    slideInVertically(
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+                        initialOffsetY = { it / 2 },
+                    ),
+                exit = fadeOut(animationSpec = tween(durationMillis = 120)) +
+                    slideOutVertically(
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+                        targetOffsetY = { it / 2 },
+                    ),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 BottomBar(
@@ -224,8 +235,20 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
 
             AnimatedVisibility(
                 visible = showFullPlayer && currentTrack != null,
-                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                enter = slideInVertically(
+                    animationSpec = spring(
+                        dampingRatio = 0.86f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                    initialOffsetY = { it },
+                ) + fadeIn(animationSpec = tween(durationMillis = 160)),
+                exit = slideOutVertically(
+                    animationSpec = spring(
+                        dampingRatio = 0.9f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                    targetOffsetY = { it },
+                ) + fadeOut(animationSpec = tween(durationMillis = 140)),
             ) {
                 currentTrack?.let { track ->
                     FullPlayerScreen(
