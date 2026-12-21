@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -81,8 +84,37 @@ import app.sonora.model.Track
 import app.sonora.music.media.AudioPermissions
 import app.sonora.music.playback.PlaybackUiState
 import app.sonora.music.playback.PlaybackViewModel
+import androidx.core.graphics.drawable.toBitmap
+import coil.ImageLoader
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
+
+internal fun averageTintColor(
+    pixels: IntArray,
+    fallback: Color = Color(0xFF1C1C1E),
+): Color {
+    if (pixels.isEmpty()) return fallback
+    var red = 0L
+    var green = 0L
+    var blue = 0L
+    for (pixel in pixels) {
+        red += (pixel shr 16) and 0xFF
+        green += (pixel shr 8) and 0xFF
+        blue += pixel and 0xFF
+    }
+    val count = pixels.size.toFloat()
+    val scale = 0.35f / 255f
+    return Color(
+        red = (red / count) * scale,
+        green = (green / count) * scale,
+        blue = (blue / count) * scale,
+        alpha = 1f,
+    )
+}
 
 @Composable
 internal fun FullPlayerScreen(
@@ -103,35 +135,99 @@ internal fun FullPlayerScreen(
     onVolumeChange: (Float) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onPlayNext: (Track) -> Unit,
+    onAddToQueue: (Track) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    var tint by remember(track.id) { mutableStateOf(Color(0xFF1C1C1E)) }
+    LaunchedEffect(track.id, artwork) {
+        tint = Color(0xFF1C1C1E)
+        val bitmap = try {
+            artwork ?: track.artworkUri
+                ?.takeIf { it.startsWith("http") }
+                ?.let { url ->
+                    withContext(Dispatchers.IO) {
+                        val request = ImageRequest.Builder(context)
+                            .data(upscaleArtworkUrl(url))
+                            .size(64)
+                            .allowHardware(false)
+                            .build()
+                        ImageLoader(context).execute(request).drawable?.toBitmap()
+                    }
+                }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+        if (bitmap != null) {
+            try {
+                val software = if (bitmap.config == Bitmap.Config.HARDWARE) {
+                    bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    bitmap
+                }
+                val small = Bitmap.createScaledBitmap(software, 32, 32, true)
+                val pixels = IntArray(32 * 32)
+                small.getPixels(pixels, 0, 32, 0, 0, 32, 32)
+                tint = averageTintColor(pixels)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Keep the fallback tint when sampling fails.
+            }
+        }
+    }
+
     Box(modifier = modifier) {
-        ArtworkBackdrop(artworkUri = track.artworkUri, artwork = artwork)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.45f to Color.Black.copy(alpha = 0.2f),
-                        1f to Color.Black.copy(alpha = 0.92f),
+                        0f to tint,
+                        0.6f to tint.copy(alpha = 0.9f),
+                        1f to Color.Black,
                     ),
                 ),
         )
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(top = 8.dp, bottom = 20.dp),
         ) {
-            IconButton(onClick = onClose) {
-                ChevronDownGlyph(
-                    color = Color.White,
-                    modifier = Modifier.semantics { contentDescription = "Close player" },
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                IconButton(onClick = onClose) {
+                    ChevronDownGlyph(
+                        color = Color.White,
+                        modifier = Modifier.semantics { contentDescription = "Close player" },
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                TrackOverflowMenu(
+                    track = track,
+                    onPlayNext = onPlayNext,
+                    onAddToQueue = onAddToQueue,
                 )
             }
 
-            Spacer(Modifier.weight(1f))
+            TrackArtwork(
+                track.artworkUri,
+                artwork,
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .padding(top = 8.dp),
+                cornerRadiusDp = 10,
+            )
+
+            Spacer(Modifier.height(24.dp))
 
             Text(
                 text = track.title,
@@ -170,7 +266,7 @@ internal fun FullPlayerScreen(
                     PreviousGlyph(
                         color = Color.White,
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(44.dp)
                             .semantics { contentDescription = "Previous" },
                     )
                 }
@@ -191,9 +287,9 @@ internal fun FullPlayerScreen(
                             modifier = Modifier.size(36.dp),
                         )
                     } else if (isPlaying) {
-                        PauseGlyph(color = Color.White, modifier = Modifier.size(36.dp))
+                        PauseGlyph(color = Color.White, modifier = Modifier.size(56.dp))
                     } else {
-                        PlayGlyph(color = Color.White, modifier = Modifier.size(36.dp))
+                        PlayGlyph(color = Color.White, modifier = Modifier.size(56.dp))
                     }
                 }
                 Spacer(Modifier.size(32.dp))
@@ -201,7 +297,7 @@ internal fun FullPlayerScreen(
                     NextGlyph(
                         color = Color.White,
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(44.dp)
                             .semantics { contentDescription = "Next" },
                     )
                 }
@@ -270,37 +366,6 @@ internal fun FullPlayerScreen(
                     modifier = Modifier.weight(1f),
                 )
                 SpeakerGlyph(color = Color.White.copy(alpha = 0.7f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArtworkBackdrop(artworkUri: String?, artwork: Bitmap?) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        when {
-            artworkUri != null && artworkUri.startsWith("http") -> {
-                var useOriginal by remember(artworkUri) { mutableStateOf(false) }
-                val model = if (useOriginal) artworkUri else upscaleArtworkUrl(artworkUri)
-                AsyncImage(
-                    model = model,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    onError = { useOriginal = true },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            artwork != null -> {
-                Image(
-                    bitmap = artwork.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
             }
         }
     }

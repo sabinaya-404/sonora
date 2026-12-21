@@ -235,6 +235,8 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         onVolumeChange = viewModel::setVolume,
                         onToggleShuffle = viewModel::toggleShuffle,
                         onCycleRepeat = viewModel::cycleRepeatMode,
+                        onPlayNext = viewModel::playNext,
+                        onAddToQueue = viewModel::addToQueue,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding),
