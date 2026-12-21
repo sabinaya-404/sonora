@@ -995,10 +995,13 @@ private fun ArtworkBackdrop(artworkUri: String?, artwork: Bitmap?) {
     ) {
         when {
             artworkUri != null && artworkUri.startsWith("http") -> {
+                var useOriginal by remember(artworkUri) { mutableStateOf(false) }
+                val model = if (useOriginal) artworkUri else upscaleArtworkUrl(artworkUri)
                 AsyncImage(
-                    model = artworkUri,
+                    model = model,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    onError = { useOriginal = true },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -1192,6 +1195,17 @@ private fun TrackArtwork(artworkUri: String?, artworkBitmap: Bitmap?, modifier: 
             }
         }
     }
+}
+
+private fun upscaleArtworkUrl(url: String): String {
+    if ("ytimg.com" in url) {
+        return url
+            .replace("/hqdefault.jpg", "/maxresdefault.jpg")
+            .replace("/mqdefault.jpg", "/maxresdefault.jpg")
+            .replace("/sddefault.jpg", "/maxresdefault.jpg")
+            .replace("/default.jpg", "/maxresdefault.jpg")
+    }
+    return Regex("""=[ws]\d+(?:-h\d+)?""").replaceFirst(url, "=w1080-h1080")
 }
 
 @Composable

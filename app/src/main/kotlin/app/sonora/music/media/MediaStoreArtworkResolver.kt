@@ -16,7 +16,7 @@ class MediaStoreArtworkResolver(
         runCatching {
             context.contentResolver.loadThumbnail(
                 audioUri.toUri(),
-                Size(512, 512),
+                Size(1024, 1024),
                 null,
             )
         }.getOrNull()
