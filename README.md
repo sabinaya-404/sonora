@@ -51,40 +51,9 @@ Requires Android 12 (API 31) or newer.
 
 ---
 
-## Build from source
-
-Requirements: JDK 17, Android SDK platform 37, build-tools 36.0.0.
-
-```sh
-./gradlew :app:assembleDebug
-```
-
-Install on a connected device:
-
-```sh
-./gradlew :app:installDebug
-```
-
-`local.properties` holds your SDK path and is not committed.
-
-### Modules
-
-| Module | Responsibility |
-| --- | --- |
-| `app` | Android shell, MediaStore library, Media3 playback service/controller, UI |
-| `designsystem` | Colors, typography, shapes and theme |
-| `core:model` | Domain models, snapshot codec, metadata mapping |
-| `sources` | Provider contract and the YouTube Music provider (NewPipeExtractor) |
-
----
-
 ## Contributing
 
-Issues and pull requests are welcome. Keep changes focused, follow the existing Conventional Commits style, and make sure the checks pass before opening a PR:
-
-```sh
-./gradlew test lintDebug :app:assembleDebug :app:assembleRelease
-```
+Issues and pull requests are welcome. Keep changes focused and follow the existing Conventional Commits style.
 
 ---
 
