@@ -122,11 +122,16 @@ class SonoraPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         saveJob?.cancel()
-        scope.launch {
-            saveSnapshot()
-            mediaSession?.release()
-            player?.release()
-            scope.cancel()
+        val snapshot = captureSnapshot()
+        val sessionToRelease = mediaSession
+        val playerToRelease = player
+        mediaSession = null
+        player = null
+        sessionToRelease?.release()
+        playerToRelease?.release()
+        scope.cancel()
+        if (snapshot != null) {
+            CoroutineScope(Dispatchers.IO).launch { snapshotStore.save(snapshot) }
         }
         super.onDestroy()
     }
@@ -139,7 +144,9 @@ class SonoraPlaybackService : MediaSessionService() {
         val tracks = repository.load(snapshot.mediaIds)
         if (tracks.isEmpty()) return
 
-        val index = snapshot.currentIndex.coerceIn(0, tracks.lastIndex)
+        val currentId = snapshot.mediaIds.getOrNull(snapshot.currentIndex)
+        val index = tracks.indexOfFirst { track -> track.id == currentId }
+            .takeIf { it >= 0 } ?: 0
         val position = snapshot.positionMs
             .coerceAtMost(tracks[index].durationMs)
             .coerceAtLeast(0L)
@@ -149,15 +156,19 @@ class SonoraPlaybackService : MediaSessionService() {
     }
 
     private suspend fun saveSnapshot() {
-        val currentPlayer = player ?: return
+        val snapshot = captureSnapshot() ?: return
+        snapshotStore.save(snapshot)
+    }
+
+    private fun captureSnapshot(): PlaybackSnapshot? {
+        val currentPlayer = player ?: return null
         val mediaIds = (0 until currentPlayer.mediaItemCount)
             .map { index -> currentPlayer.getMediaItemAt(index).mediaId }
-        if (mediaIds.isEmpty()) return
-        val snapshot = PlaybackSnapshot(
+        if (mediaIds.isEmpty()) return null
+        return PlaybackSnapshot(
             mediaIds = mediaIds,
             currentIndex = currentPlayer.currentMediaItemIndex.coerceAtLeast(0),
             positionMs = currentPlayer.currentPosition.coerceAtLeast(0L),
         )
-        snapshotStore.save(snapshot)
     }
 }
