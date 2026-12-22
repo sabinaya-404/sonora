@@ -71,7 +71,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -204,34 +203,47 @@ internal fun FullPlayerScreen(
         modifier = modifier
             .offset { IntOffset(0, dragOffset.roundToInt()) },
     ) {
-        val artworkHeight = maxWidth / 0.92f
-        val artworkSpacer = (maxHeight - artworkHeight - 380.dp).coerceIn(0.dp, 56.dp)
+        val artworkSpacer = (maxHeight - 380.dp).coerceIn(0.dp, 340.dp)
+        val backdropState = ArtworkState(track.id, track.artworkUri, artwork)
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                track.artworkUri?.startsWith("http") == true -> AsyncImage(
-                    model = upscaleArtworkUrl(track.artworkUri!!),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(28.dp),
-                )
-                artwork != null -> Image(
-                    bitmap = artwork.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(28.dp),
-                )
+            AnimatedContent(
+                targetState = backdropState,
+                contentKey = { state -> state.id },
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(durationMillis = 240)) togetherWith
+                        fadeOut(animationSpec = tween(durationMillis = 160))
+                },
+                label = "backdrop",
+            ) { state ->
+                when {
+                    state.uri != null && state.uri.startsWith("http") -> AsyncImage(
+                        model = upscaleArtworkUrl(state.uri),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    state.bitmap != null -> Image(
+                        bitmap = state.bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    state.uri != null -> AsyncImage(
+                        model = state.uri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to tint.copy(alpha = 0.55f),
-                            0.6f to tint.copy(alpha = 0.85f),
+                            0f to tint.copy(alpha = 0.18f),
+                            0.45f to tint.copy(alpha = 0.45f),
+                            0.75f to tint.copy(alpha = 0.8f),
                             1f to Color.Black,
                         ),
                     ),
@@ -243,49 +255,6 @@ internal fun FullPlayerScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 8.dp, bottom = 20.dp),
         ) {
-            val artworkState = ArtworkState(track.id, track.artworkUri, artwork)
-            AnimatedContent(
-                targetState = artworkState,
-                contentKey = { state -> state.id },
-                transitionSpec = {
-                    fadeIn(animationSpec = tween(durationMillis = 240)) togetherWith
-                        fadeOut(animationSpec = tween(durationMillis = 160))
-                },
-                label = "artwork",
-            ) { state ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(0.92f),
-                ) {
-                    TrackArtwork(
-                        state.uri,
-                        state.bitmap,
-                        Modifier.fillMaxSize(),
-                        cornerRadiusDp = 0,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(artworkHeight * 0.55f)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, tint.copy(alpha = 0.92f)),
-                                ),
-                            ),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(120.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent),
-                                ),
-                            ),
-                    )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -315,9 +284,7 @@ internal fun FullPlayerScreen(
                 }
             }
 
-                }
-            }
-            Spacer(Modifier.height(24.dp + artworkSpacer))
+            Spacer(Modifier.height(artworkSpacer))
 
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
