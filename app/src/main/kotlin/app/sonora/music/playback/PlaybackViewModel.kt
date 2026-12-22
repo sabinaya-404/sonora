@@ -15,7 +15,7 @@ import app.sonora.music.media.LocalMusicRepository
 import app.sonora.music.media.MediaStoreArtworkResolver
 import app.sonora.music.media.MediaStoreAudioTrackSource
 import app.sonora.music.media.MissingAudioPermissionException
-import app.sonora.sources.LrcLibClient
+import app.sonora.sources.LyricsFetcher
 import app.sonora.sources.YouTubeMusicSource
 import app.sonora.sources.parseSyncedLyrics
 import app.sonora.model.Track
@@ -137,7 +137,7 @@ class PlaybackViewModel(
     private val favoritesStore = FavoritesStore(application)
     private val playlistsStore = PlaylistsStore(application)
     private val youTubeSource = YouTubeMusicSource()
-    private val lrcLibClient = LrcLibClient()
+    private val lyricsFetcher = LyricsFetcher()
     private val downloadStore = DownloadStore(application)
     private val trackDownloader = TrackDownloader(application, downloadStore)
 
@@ -658,7 +658,7 @@ class PlaybackViewModel(
             )
         }
         lyricsJob = viewModelScope.launch {
-            val result = lrcLibClient.fetch(track.title, track.artist, track.durationMs)
+            val result = lyricsFetcher.fetch(track.title, track.artist, track.durationMs)
             if (_uiState.value.lyricsTrackId != track.id) return@launch
             val synced = result?.syncedLyrics?.let { parseSyncedLyrics(it) }.orEmpty()
             val plain = result?.plainLyrics

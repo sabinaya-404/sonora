@@ -919,7 +919,12 @@ private fun LyricsInline(
             listState.animateScrollToItem(activeIndex, offset)
         }
     }
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier
+            .padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.Black.copy(alpha = 0.45f)),
+    ) {
         when {
             isLoading -> {
                 Box(
