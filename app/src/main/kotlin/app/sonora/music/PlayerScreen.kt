@@ -304,7 +304,6 @@ internal fun FullPlayerScreen(
                         .aspectRatio(1f)
                         .padding(top = 8.dp),
                     cornerRadiusDp = 10,
-                    upscale = true,
                 )
             }
             Spacer(Modifier.height(24.dp + artworkSpacer))
@@ -315,7 +314,6 @@ internal fun FullPlayerScreen(
                     artwork,
                     Modifier.size(40.dp),
                     cornerRadiusDp = 6,
-                    upscale = true,
                 )
                 Column(
                     modifier = Modifier

@@ -98,7 +98,6 @@ internal fun TrackArtwork(
     artworkBitmap: Bitmap?,
     modifier: Modifier,
     cornerRadiusDp: Int = 6,
-    upscale: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -119,7 +118,7 @@ internal fun TrackArtwork(
                 var useOriginal by remember(artworkUri) { mutableStateOf(false) }
                 val isHttp = artworkUri.startsWith("http")
                 AsyncImage(
-                    model = if (upscale && isHttp && !useOriginal) {
+                    model = if (isHttp && !useOriginal) {
                         upscaleArtworkUrl(artworkUri)
                     } else {
                         artworkUri
