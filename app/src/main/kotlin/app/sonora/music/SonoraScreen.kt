@@ -289,6 +289,11 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         onCycleRepeat = viewModel::cycleRepeatMode,
                         onPlayNext = viewModel::playNext,
                         onAddToQueue = viewModel::addToQueue,
+                        queueTracks = uiState.queueTracks,
+                        queueIndex = uiState.queueIndex,
+                        onJumpToQueueItem = viewModel::jumpToQueueItem,
+                        onRemoveQueueItem = viewModel::removeQueueItem,
+                        onMoveQueueItem = viewModel::moveQueueItem,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(bottom = innerPadding.calculateBottomPadding()),

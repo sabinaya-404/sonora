@@ -73,6 +73,8 @@ data class PlaybackUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val currentTrack: Track? = null,
+    val queueTracks: List<Track> = emptyList(),
+    val queueIndex: Int = -1,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
     val isShuffleEnabled: Boolean = false,
@@ -130,6 +132,8 @@ class PlaybackViewModel(
             _uiState.update {
                 it.copy(
                     currentTrack = null,
+                    queueTracks = emptyList(),
+                    queueIndex = -1,
                     isPlaying = false,
                     isBuffering = false,
                     isConnecting = false,
@@ -498,6 +502,35 @@ class PlaybackViewModel(
         }
     }
 
+    fun jumpToQueueItem(index: Int) {
+        val controller = mediaController ?: return
+        if (index !in 0 until controller.mediaItemCount) return
+        controller.seekTo(index, 0L)
+        controller.play()
+    }
+
+    fun removeQueueItem(index: Int) {
+        val controller = mediaController ?: return
+        if (index !in 0 until controller.mediaItemCount) return
+        controller.removeMediaItem(index)
+    }
+
+    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        val controller = mediaController ?: return
+        if (fromIndex == toIndex) return
+        if (fromIndex !in 0 until controller.mediaItemCount) return
+        if (toIndex !in 0 until controller.mediaItemCount) return
+        var from = fromIndex
+        while (from < toIndex) {
+            controller.moveMediaItem(from, from + 1)
+            from++
+        }
+        while (from > toIndex) {
+            controller.moveMediaItem(from, from - 1)
+            from--
+        }
+    }
+
     fun next() {
         mediaController?.seekToNextMediaItem()
     }
@@ -634,9 +667,16 @@ class PlaybackViewModel(
             ?.takeIf { candidate -> candidate.startsWith("yt:") }
             ?.removePrefix("yt:")
             ?.let { videoId -> ResolvingDataSource.streamUrlCache.getLabel(videoId) }
+        val queueTracks = (0 until controller.mediaItemCount).map { index ->
+            controller.getMediaItemAt(index).toTrack(
+                if (index == controller.currentMediaItemIndex) controller.duration else 0L,
+            )
+        }
         _uiState.update {
             it.copy(
                 currentTrack = track,
+                queueTracks = queueTracks,
+                queueIndex = controller.currentMediaItemIndex,
                 audioInfo = audioInfo,
                 errorMessage = if (trackId != artworkTrackId) null else it.errorMessage,
                 isPlaying = controller.isPlaying,

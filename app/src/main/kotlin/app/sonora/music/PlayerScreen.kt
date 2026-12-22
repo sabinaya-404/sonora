@@ -15,6 +15,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,6 +42,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -52,6 +55,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -82,6 +88,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -161,6 +168,11 @@ internal fun FullPlayerScreen(
     onCycleRepeat: () -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
+    queueTracks: List<Track> = emptyList(),
+    queueIndex: Int = -1,
+    onJumpToQueueItem: (Int) -> Unit = {},
+    onRemoveQueueItem: (Int) -> Unit = {},
+    onMoveQueueItem: (Int, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -225,6 +237,7 @@ internal fun FullPlayerScreen(
     }
 
     var dragOffset by remember { mutableFloatStateOf(0f) }
+    var showQueue by remember { mutableStateOf(false) }
     BoxWithConstraints(
         modifier = modifier
             .offset { IntOffset(0, dragOffset.roundToInt()) },
@@ -591,7 +604,7 @@ internal fun FullPlayerScreen(
                             .semantics { contentDescription = "AirPlay" },
                     )
                 }
-                IconButton(onClick = {}) {
+                IconButton(onClick = { showQueue = true }) {
                     ListGlyph(
                         color = accent,
                         modifier = Modifier
@@ -609,6 +622,164 @@ internal fun FullPlayerScreen(
                     .fillMaxWidth()
                     .padding(top = 2.dp),
             )
+            }
+        }
+        if (showQueue) {
+            QueueSheet(
+                tracks = queueTracks,
+                currentIndex = queueIndex,
+                onDismiss = { showQueue = false },
+                onJump = { index ->
+                    onJumpToQueueItem(index)
+                    showQueue = false
+                },
+                onRemove = onRemoveQueueItem,
+                onMove = onMoveQueueItem,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QueueSheet(
+    tracks: List<Track>,
+    currentIndex: Int,
+    onDismiss: () -> Unit,
+    onJump: (Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
+) {
+    var dragIndex by remember { mutableStateOf<Int?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var rowHeightPx by remember { mutableFloatStateOf(0f) }
+    val keys = remember(tracks) {
+        val seen = mutableMapOf<String, Int>()
+        tracks.map { track ->
+            val occurrence = seen.getOrDefault(track.id, 0)
+            seen[track.id] = occurrence + 1
+            "${track.id}#$occurrence"
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(modifier = Modifier.padding(bottom = 24.dp)) {
+            Text(
+                text = "Queue",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Text(
+                text = if (tracks.size == 1) "1 song" else "${tracks.size} songs",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
+            )
+            if (tracks.isEmpty()) {
+                Text(
+                    text = "Nothing queued yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(20.dp),
+                )
+            } else {
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    itemsIndexed(tracks, key = { index, _ -> keys[index] }) { index, track ->
+                        val isDragging = dragIndex == index
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .offset { IntOffset(0, if (isDragging) dragOffsetY.roundToInt() else 0) }
+                                .zIndex(if (isDragging) 1f else 0f)
+                                .animateItem()
+                                .onSizeChanged { size ->
+                                    if (rowHeightPx == 0f) rowHeightPx = size.height.toFloat()
+                                }
+                                .pointerInput(index, tracks.size) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            dragIndex = index
+                                            dragOffsetY = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            dragOffsetY += dragAmount.y
+                                            change.consume()
+                                            val current = dragIndex ?: index
+                                            if (rowHeightPx > 0f) {
+                                                val steps = (dragOffsetY / rowHeightPx).roundToInt()
+                                                if (steps != 0) {
+                                                    val target = (current + steps)
+                                                        .coerceIn(0, tracks.lastIndex)
+                                                    if (target != current) {
+                                                        onMove(current, target)
+                                                        dragIndex = target
+                                                        dragOffsetY -= steps * rowHeightPx
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            dragIndex = null
+                                            dragOffsetY = 0f
+                                        },
+                                        onDragCancel = {
+                                            dragIndex = null
+                                            dragOffsetY = 0f
+                                        },
+                                    )
+                                }
+                                .clickable { if (dragIndex == null) onJump(index) }
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TrackArtwork(track.artworkUri, null, Modifier.size(44.dp))
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 12.dp),
+                            ) {
+                                Text(
+                                    text = track.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (index == currentIndex) {
+                                        FontWeight.Bold
+                                    } else {
+                                        FontWeight.Medium
+                                    },
+                                    color = if (index == currentIndex) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    text = track.artist,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            DragHandleGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            IconButton(onClick = { onRemove(index) }) {
+                                Text(
+                                    text = "✕",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Remove ${track.title} from queue"
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

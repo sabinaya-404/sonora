@@ -194,6 +194,22 @@ fun AirPlayGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun DragHandleGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val radius = size.width * 0.09f
+        for (x in listOf(0.35f, 0.65f)) {
+            for (y in listOf(0.25f, 0.5f, 0.75f)) {
+                drawCircle(
+                    color,
+                    radius = radius,
+                    center = Offset(size.width * x, size.height * y),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun ShuffleGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
