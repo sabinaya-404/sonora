@@ -109,6 +109,8 @@ internal fun SearchTab(
     onLoadMore: () -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
+    playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
     onPlayTrack: (Track) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -281,6 +283,8 @@ internal fun SearchTab(
                             track = track,
                             onPlayNext = onPlayNext,
                             onAddToQueue = onAddToQueue,
+                            playlists = playlists,
+                            onAddToPlaylist = onAddToPlaylist,
                         )
                     }
                 },

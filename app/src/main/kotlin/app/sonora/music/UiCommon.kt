@@ -234,8 +234,12 @@ internal fun TrackOverflowMenu(
     track: Track,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
+    playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
+    onRemoveFromPlaylist: ((Track) -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var choosingPlaylist by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
             Text(
@@ -245,21 +249,62 @@ internal fun TrackOverflowMenu(
                 },
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text("Play Next") },
-                onClick = {
-                    expanded = false
-                    onPlayNext(track)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("Add to Queue") },
-                onClick = {
-                    expanded = false
-                    onAddToQueue(track)
-                },
-            )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = {
+                expanded = false
+                choosingPlaylist = false
+            },
+        ) {
+            if (choosingPlaylist) {
+                if (playlists.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("No playlists yet") },
+                        onClick = {},
+                        enabled = false,
+                    )
+                } else {
+                    playlists.forEach { playlist ->
+                        DropdownMenuItem(
+                            text = { Text(playlist.name) },
+                            onClick = {
+                                expanded = false
+                                choosingPlaylist = false
+                                onAddToPlaylist(track, playlist.id)
+                            },
+                        )
+                    }
+                }
+            } else {
+                DropdownMenuItem(
+                    text = { Text("Play Next") },
+                    onClick = {
+                        expanded = false
+                        onPlayNext(track)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Add to Queue") },
+                    onClick = {
+                        expanded = false
+                        onAddToQueue(track)
+                    },
+                )
+                if (onRemoveFromPlaylist != null) {
+                    DropdownMenuItem(
+                        text = { Text("Remove from Playlist") },
+                        onClick = {
+                            expanded = false
+                            onRemoveFromPlaylist(track)
+                        },
+                    )
+                } else {
+                    DropdownMenuItem(
+                        text = { Text("Add to Playlist") },
+                        onClick = { choosingPlaylist = true },
+                    )
+                }
+            }
         }
     }
 }

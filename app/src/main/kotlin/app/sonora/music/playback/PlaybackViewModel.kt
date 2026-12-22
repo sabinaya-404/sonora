@@ -85,6 +85,7 @@ data class PlaybackUiState(
     val volume: Float = 1f,
     val recents: List<Track> = emptyList(),
     val favorites: List<Track> = emptyList(),
+    val playlists: List<Playlist> = emptyList(),
     val isConnecting: Boolean = true,
     val connectionError: String? = null,
     val homeSections: List<HomeSection> = emptyList(),
@@ -106,6 +107,7 @@ class PlaybackViewModel(
     private val artworkResolver = MediaStoreArtworkResolver(application)
     private val recentStore = RecentTracksStore(application)
     private val favoritesStore = FavoritesStore(application)
+    private val playlistsStore = PlaylistsStore(application)
     private val youTubeSource = YouTubeMusicSource()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -194,6 +196,11 @@ class PlaybackViewModel(
         scope.launch {
             favoritesStore.favorites.collect { tracks ->
                 _uiState.update { it.copy(favorites = tracks) }
+            }
+        }
+        scope.launch {
+            playlistsStore.playlists.collect { playlists ->
+                _uiState.update { it.copy(playlists = playlists) }
             }
         }
         scope.launch {
@@ -511,6 +518,19 @@ class PlaybackViewModel(
 
     fun toggleFavorite(track: Track) {
         viewModelScope.launch { favoritesStore.toggle(track) }
+    }
+
+    fun createPlaylist(name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch { playlistsStore.create(name) }
+    }
+
+    fun addToPlaylist(track: Track, playlistId: String) {
+        viewModelScope.launch { playlistsStore.addTrack(playlistId, track) }
+    }
+
+    fun removeFromPlaylist(track: Track, playlistId: String) {
+        viewModelScope.launch { playlistsStore.removeTrack(playlistId, track.id) }
     }
 
     fun jumpToQueueItem(index: Int) {

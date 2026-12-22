@@ -168,6 +168,8 @@ internal fun FullPlayerScreen(
     onCycleRepeat: () -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
+    playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
     isFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
     queueTracks: List<Track> = emptyList(),
@@ -443,6 +445,8 @@ internal fun FullPlayerScreen(
                     track = track,
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
+                    playlists = playlists,
+                    onAddToPlaylist = onAddToPlaylist,
                 )
             }
             Row(

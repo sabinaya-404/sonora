@@ -22,7 +22,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +54,7 @@ private const val SECTION_ARTISTS = "artists"
 private const val SECTION_ALBUMS = "albums"
 private const val SECTION_PLAYLISTS = "playlists"
 private const val SECTION_LIKED = "liked"
+private const val SECTION_PLAYLIST_DETAIL = "playlist_detail"
 private const val SECTION_ARTIST_DETAIL = "artist_detail"
 private const val SECTION_ALBUM_DETAIL = "album_detail"
 
@@ -102,10 +106,16 @@ internal fun LibraryTab(
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onPlayTrack: (Track, List<Track>) -> Unit,
+    playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
+    onCreatePlaylist: (String) -> Unit = {},
+    onRemoveFromPlaylist: (Track, String) -> Unit = { _, _ -> },
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
     var section by rememberSaveable { mutableStateOf(SECTION_GROUPS) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
     var sectionKey by rememberSaveable { mutableStateOf("") }
     var sectionTitle by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
@@ -114,6 +124,7 @@ internal fun LibraryTab(
         section = when (section) {
             SECTION_ARTIST_DETAIL -> SECTION_ARTISTS
             SECTION_ALBUM_DETAIL -> SECTION_ALBUMS
+            SECTION_PLAYLIST_DETAIL -> SECTION_PLAYLISTS
             else -> SECTION_GROUPS
         }
         if (section == SECTION_GROUPS) {
@@ -146,6 +157,7 @@ internal fun LibraryTab(
                     SECTION_ALBUMS -> "Albums"
                     SECTION_PLAYLISTS -> "Playlists"
                     SECTION_LIKED -> "Liked Songs"
+                    SECTION_PLAYLIST_DETAIL -> sectionTitle.ifBlank { sectionKey }
                     SECTION_ARTIST_DETAIL -> sectionKey
                     SECTION_ALBUM_DETAIL -> sectionTitle.ifBlank { sectionKey }
                     else -> "Library"
@@ -166,9 +178,12 @@ internal fun LibraryTab(
 
         if (section != SECTION_GROUPS && (section == SECTION_SONGS ||
                 section == SECTION_ARTIST_DETAIL || section == SECTION_ALBUM_DETAIL ||
-                section == SECTION_LIKED)
+                section == SECTION_LIKED || section == SECTION_PLAYLIST_DETAIL)
         ) {
             val detailTracks = when (section) {
+                SECTION_PLAYLIST_DETAIL ->
+                    playlists.firstOrNull { playlist -> playlist.id == sectionKey }?.tracks
+                        ?: emptyList()
                 SECTION_LIKED -> uiState.favorites
                 SECTION_ARTIST_DETAIL -> tracks.filter { track ->
                     (track.artist.takeIf { it.isNotBlank() } ?: "Unknown artist") == sectionKey
@@ -182,6 +197,8 @@ internal fun LibraryTab(
                 item {
                     Text(
                         text = when {
+                            section == SECTION_PLAYLIST_DETAIL ->
+                                "No songs in this playlist yet."
                             section == SECTION_LIKED ->
                                 "No liked songs yet. Tap the star on a song to add it here."
                             query.isBlank() -> "No audio files found."
@@ -200,6 +217,13 @@ internal fun LibraryTab(
                         onPlayTrack = onPlayTrack,
                         onPlayNext = onPlayNext,
                         onAddToQueue = onAddToQueue,
+                        playlists = playlists,
+                        onAddToPlaylist = onAddToPlaylist,
+                        onRemoveFromPlaylist = if (section == SECTION_PLAYLIST_DETAIL) {
+                            { trackToRemove -> onRemoveFromPlaylist(trackToRemove, sectionKey) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -361,15 +385,83 @@ internal fun LibraryTab(
             }
             SECTION_PLAYLISTS -> {
                 item {
-                    Text(
-                        text = "No playlists imported yet.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 24.dp),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showCreatePlaylist = true }
+                            .padding(vertical = 12.dp)
+                            .semantics { contentDescription = "New playlist" },
+                    ) {
+                        Text(
+                            text = "+",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "New Playlist",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+                if (playlists.isEmpty()) {
+                    item {
+                        Text(
+                            text = "No playlists yet. Create one to get started.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 24.dp),
+                        )
+                    }
+                }
+                items(playlists, key = { playlist -> playlist.id }) { playlist ->
+                    Box(modifier = feedItemEnter()) {
+                        GroupEntryRow(
+                            title = playlist.name,
+                            subtitle = if (playlist.tracks.size == 1) {
+                                "1 song"
+                            } else {
+                                "${playlist.tracks.size} songs"
+                            },
+                            artworkUri = playlist.tracks.firstOrNull()?.artworkUri,
+                            onClick = {
+                                sectionKey = playlist.id
+                                sectionTitle = playlist.name
+                                section = SECTION_PLAYLIST_DETAIL
+                            },
+                        )
+                    }
                 }
             }
         }
+    }
+    if (showCreatePlaylist) {
+        AlertDialog(
+            onDismissRequest = { showCreatePlaylist = false },
+            title = { Text("New Playlist") },
+            text = {
+                OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text("Name") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onCreatePlaylist(newPlaylistName)
+                        newPlaylistName = ""
+                        showCreatePlaylist = false
+                    },
+                    enabled = newPlaylistName.isNotBlank(),
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreatePlaylist = false }) { Text("Cancel") }
+            },
+        )
     }
 }
 
@@ -412,6 +504,7 @@ private fun AlbumGridCard(
             )
         }
     }
+
 }
 
 @Composable
@@ -582,6 +675,9 @@ private fun LibraryTrackRow(
     onPlayTrack: (Track, List<Track>) -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
+    playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
+    onRemoveFromPlaylist: ((Track) -> Unit)? = null,
 ) {
     ListItem(
         headlineContent = {
@@ -611,6 +707,9 @@ private fun LibraryTrackRow(
                     track = track,
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
+                    playlists = playlists,
+                    onAddToPlaylist = onAddToPlaylist,
+                    onRemoveFromPlaylist = onRemoveFromPlaylist,
                 )
             }
         },
