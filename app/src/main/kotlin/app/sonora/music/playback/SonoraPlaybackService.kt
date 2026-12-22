@@ -46,6 +46,8 @@ class SonoraPlaybackService : MediaSessionService() {
     private lateinit var recentStore: RecentTracksStore
     private val errorPolicy = ErrorSkipPolicy()
     private var lastRecordedId: String? = null
+    private var idleJob: Job? = null
+    private var hasPlayed = false
 
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
@@ -56,6 +58,9 @@ class SonoraPlaybackService : MediaSessionService() {
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
+                hasPlayed = true
+                idleJob?.cancel()
+                idleJob = null
                 val currentPlayer = player ?: return
                 val track = currentPlayer.currentMediaItem?.toTrack(currentPlayer.duration)
                 if (track != null && track.id != lastRecordedId) {
@@ -65,6 +70,7 @@ class SonoraPlaybackService : MediaSessionService() {
                 return
             }
             scope.launch { saveSnapshot() }
+            scheduleIdleStop()
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -147,7 +153,22 @@ class SonoraPlaybackService : MediaSessionService() {
         }
     }
 
+    private fun scheduleIdleStop() {
+        if (!hasPlayed || idleJob?.isActive == true) return
+        idleJob = scope.launch {
+            delay(10 * 60 * 1000L)
+            val currentPlayer = player ?: return@launch
+            if (!currentPlayer.isPlaying &&
+                currentPlayer.playbackState != Player.STATE_BUFFERING
+            ) {
+                saveSnapshot()
+                stopSelf()
+            }
+        }
+    }
+
     override fun onDestroy() {
+        idleJob?.cancel()
         saveJob?.cancel()
         val snapshot = captureSnapshot()
         val sessionToRelease = mediaSession
