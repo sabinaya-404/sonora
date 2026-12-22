@@ -173,6 +173,10 @@ internal fun FullPlayerScreen(
     onAddToQueue: (Track) -> Unit,
     playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
     onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
+    downloadedIds: Set<String> = emptySet(),
+    downloadingIds: Set<String> = emptySet(),
+    onDownloadTrack: (Track) -> Unit = {},
+    onRemoveDownload: (Track) -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
     queueTracks: List<Track> = emptyList(),
@@ -465,6 +469,10 @@ internal fun FullPlayerScreen(
                     onAddToQueue = onAddToQueue,
                     playlists = playlists,
                     onAddToPlaylist = onAddToPlaylist,
+                    downloadedIds = downloadedIds,
+                    downloadingIds = downloadingIds,
+                    onDownload = onDownloadTrack,
+                    onRemoveDownload = onRemoveDownload,
                 )
             }
             Row(

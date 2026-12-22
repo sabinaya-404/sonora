@@ -55,6 +55,7 @@ private const val SECTION_ALBUMS = "albums"
 private const val SECTION_PLAYLISTS = "playlists"
 private const val SECTION_LIKED = "liked"
 private const val SECTION_PLAYLIST_DETAIL = "playlist_detail"
+private const val SECTION_DOWNLOADS = "downloads"
 private const val SECTION_ARTIST_DETAIL = "artist_detail"
 private const val SECTION_ALBUM_DETAIL = "album_detail"
 
@@ -108,6 +109,10 @@ internal fun LibraryTab(
     onPlayTrack: (Track, List<Track>) -> Unit,
     playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
     onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
+    downloadedIds: Set<String> = emptySet(),
+    downloadingIds: Set<String> = emptySet(),
+    onDownloadTrack: (Track) -> Unit = {},
+    onRemoveDownload: (Track) -> Unit = {},
     onCreatePlaylist: (String) -> Unit = {},
     onRemoveFromPlaylist: (Track, String) -> Unit = { _, _ -> },
     listState: LazyListState,
@@ -157,6 +162,7 @@ internal fun LibraryTab(
                     SECTION_ALBUMS -> "Albums"
                     SECTION_PLAYLISTS -> "Playlists"
                     SECTION_LIKED -> "Liked Songs"
+                    SECTION_DOWNLOADS -> "Downloads"
                     SECTION_PLAYLIST_DETAIL -> sectionTitle.ifBlank { sectionKey }
                     SECTION_ARTIST_DETAIL -> sectionKey
                     SECTION_ALBUM_DETAIL -> sectionTitle.ifBlank { sectionKey }
@@ -178,13 +184,15 @@ internal fun LibraryTab(
 
         if (section != SECTION_GROUPS && (section == SECTION_SONGS ||
                 section == SECTION_ARTIST_DETAIL || section == SECTION_ALBUM_DETAIL ||
-                section == SECTION_LIKED || section == SECTION_PLAYLIST_DETAIL)
+                section == SECTION_LIKED || section == SECTION_PLAYLIST_DETAIL ||
+                section == SECTION_DOWNLOADS)
         ) {
             val detailTracks = when (section) {
                 SECTION_PLAYLIST_DETAIL ->
                     playlists.firstOrNull { playlist -> playlist.id == sectionKey }?.tracks
                         ?: emptyList()
                 SECTION_LIKED -> uiState.favorites
+                SECTION_DOWNLOADS -> uiState.downloads.map { entry -> entry.track }
                 SECTION_ARTIST_DETAIL -> tracks.filter { track ->
                     (track.artist.takeIf { it.isNotBlank() } ?: "Unknown artist") == sectionKey
                 }
@@ -199,6 +207,8 @@ internal fun LibraryTab(
                         text = when {
                             section == SECTION_PLAYLIST_DETAIL ->
                                 "No songs in this playlist yet."
+                            section == SECTION_DOWNLOADS -> uiState.downloadErrorMessage
+                                ?: "No downloads yet. Download a song from its menu to play it offline."
                             section == SECTION_LIKED ->
                                 "No liked songs yet. Tap the star on a song to add it here."
                             query.isBlank() -> "No audio files found."
@@ -219,6 +229,10 @@ internal fun LibraryTab(
                         onAddToQueue = onAddToQueue,
                         playlists = playlists,
                         onAddToPlaylist = onAddToPlaylist,
+                        downloadedIds = downloadedIds,
+                        downloadingIds = downloadingIds,
+                        onDownloadTrack = onDownloadTrack,
+                        onRemoveDownload = onRemoveDownload,
                         onRemoveFromPlaylist = if (section == SECTION_PLAYLIST_DETAIL) {
                             { trackToRemove -> onRemoveFromPlaylist(trackToRemove, sectionKey) }
                         } else {
@@ -261,6 +275,12 @@ internal fun LibraryTab(
                             count = uiState.favorites.size,
                             onClick = { section = SECTION_LIKED },
                         ) { color -> StarGlyph(color) }
+                        LibraryDivider()
+                        LibraryGroupRow(
+                            label = "Downloads",
+                            count = uiState.downloads.size,
+                            onClick = { section = SECTION_DOWNLOADS },
+                        ) { color -> DownloadGlyph(color) }
                         LibraryDivider()
                         LibraryGroupRow(
                             label = "Artists",
@@ -677,6 +697,10 @@ private fun LibraryTrackRow(
     onAddToQueue: (Track) -> Unit,
     playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
     onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
+    downloadedIds: Set<String> = emptySet(),
+    downloadingIds: Set<String> = emptySet(),
+    onDownloadTrack: (Track) -> Unit = {},
+    onRemoveDownload: (Track) -> Unit = {},
     onRemoveFromPlaylist: ((Track) -> Unit)? = null,
 ) {
     ListItem(
@@ -710,6 +734,10 @@ private fun LibraryTrackRow(
                     playlists = playlists,
                     onAddToPlaylist = onAddToPlaylist,
                     onRemoveFromPlaylist = onRemoveFromPlaylist,
+                    downloadedIds = downloadedIds,
+                    downloadingIds = downloadingIds,
+                    onDownload = onDownloadTrack,
+                    onRemoveDownload = onRemoveDownload,
                 )
             }
         },

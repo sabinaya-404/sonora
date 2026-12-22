@@ -211,6 +211,32 @@ fun TimerGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun DownloadGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val stroke = 1.8.dp.toPx()
+        drawLine(
+            color,
+            start = Offset(size.width * 0.5f, size.height * 0.12f),
+            end = Offset(size.width * 0.5f, size.height * 0.58f),
+            strokeWidth = stroke,
+        )
+        val head = Path().apply {
+            moveTo(size.width * 0.3f, size.height * 0.42f)
+            lineTo(size.width * 0.5f, size.height * 0.62f)
+            lineTo(size.width * 0.7f, size.height * 0.42f)
+        }
+        drawPath(head, color, style = Stroke(width = stroke))
+        val tray = Path().apply {
+            moveTo(size.width * 0.14f, size.height * 0.62f)
+            lineTo(size.width * 0.14f, size.height * 0.84f)
+            lineTo(size.width * 0.86f, size.height * 0.84f)
+            lineTo(size.width * 0.86f, size.height * 0.62f)
+        }
+        drawPath(tray, color, style = Stroke(width = stroke))
+    }
+}
+
+@Composable
 fun AirPlayGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         drawRoundRect(

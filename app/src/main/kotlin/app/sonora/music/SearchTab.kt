@@ -111,6 +111,10 @@ internal fun SearchTab(
     onAddToQueue: (Track) -> Unit,
     playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
     onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
+    downloadedIds: Set<String> = emptySet(),
+    downloadingIds: Set<String> = emptySet(),
+    onDownloadTrack: (Track) -> Unit = {},
+    onRemoveDownload: (Track) -> Unit = {},
     onPlayTrack: (Track) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -285,6 +289,10 @@ internal fun SearchTab(
                             onAddToQueue = onAddToQueue,
                             playlists = playlists,
                             onAddToPlaylist = onAddToPlaylist,
+                            downloadedIds = downloadedIds,
+                            downloadingIds = downloadingIds,
+                            onDownload = onDownloadTrack,
+                            onRemoveDownload = onRemoveDownload,
                         )
                     }
                 },

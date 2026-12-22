@@ -111,6 +111,9 @@ data class PlaybackUiState(
     val sleepTimerEndsAtMs: Long = 0L,
     val sleepAtTrackEnd: Boolean = false,
     val playbackSpeed: Float = 1f,
+    val downloads: List<DownloadedEntry> = emptyList(),
+    val downloadingIds: Set<String> = emptySet(),
+    val downloadErrorMessage: String? = null,
     val isConnecting: Boolean = true,
     val connectionError: String? = null,
     val homeSections: List<HomeSection> = emptyList(),
@@ -135,6 +138,8 @@ class PlaybackViewModel(
     private val playlistsStore = PlaylistsStore(application)
     private val youTubeSource = YouTubeMusicSource()
     private val lrcLibClient = LrcLibClient()
+    private val downloadStore = DownloadStore(application)
+    private val trackDownloader = TrackDownloader(application, downloadStore)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _uiState = MutableStateFlow(PlaybackUiState())
@@ -233,6 +238,11 @@ class PlaybackViewModel(
         scope.launch {
             playlistsStore.playlists.collect { playlists ->
                 _uiState.update { it.copy(playlists = playlists) }
+            }
+        }
+        scope.launch {
+            downloadStore.downloads.collect { entries ->
+                _uiState.update { it.copy(downloads = entries) }
             }
         }
         scope.launch {
@@ -514,7 +524,7 @@ class PlaybackViewModel(
         val index = queue.indexOfFirst { queued -> queued.id == track.id }.coerceAtLeast(0)
         Log.i("SonoraPlayback", "Play yt ${track.id} queue=${queue.size} index=$index")
         _uiState.update { it.copy(errorMessage = null, searchErrorMessage = null) }
-        controller.setMediaItems(queue.map { queued -> queued.toQueueMediaItem() }, index, 0L)
+        controller.setMediaItems(queue.map { queued -> queued.queueItem() }, index, 0L)
         controller.prepare()
         controller.play()
     }
@@ -588,6 +598,45 @@ class PlaybackViewModel(
     fun setPlaybackSpeed(speed: Float) {
         _uiState.update { it.copy(playbackSpeed = speed) }
         mediaController?.playbackParameters = PlaybackParameters(speed, 1f)
+    }
+
+    fun downloadedUriFor(trackId: String): String? =
+        _uiState.value.downloads
+            .firstOrNull { entry -> entry.track.id == trackId }
+            ?.let { entry -> android.net.Uri.fromFile(downloadStore.fileFor(entry)).toString() }
+
+    private fun Track.queueItem(): androidx.media3.common.MediaItem =
+        toQueueMediaItem(downloadedUriFor(id))
+
+    fun downloadTrack(track: Track) {
+        if (!track.id.startsWith("yt:")) return
+        val state = _uiState.value
+        if (track.id in state.downloadingIds) return
+        if (state.downloads.any { entry -> entry.track.id == track.id }) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    downloadingIds = it.downloadingIds + track.id,
+                    downloadErrorMessage = null,
+                )
+            }
+            try {
+                val entry = trackDownloader.download(track)
+                downloadStore.add(entry)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(downloadErrorMessage = "Download failed. Check your connection and try again.")
+                }
+            } finally {
+                _uiState.update { it.copy(downloadingIds = it.downloadingIds - track.id) }
+            }
+        }
+    }
+
+    fun removeDownload(track: Track) {
+        viewModelScope.launch { downloadStore.remove(track.id) }
     }
 
     fun toggleFavorite(track: Track) {
@@ -711,7 +760,7 @@ class PlaybackViewModel(
             playTrack(track)
             return
         }
-        controller.addMediaItem(controller.currentMediaItemIndex + 1, track.toQueueMediaItem())
+        controller.addMediaItem(controller.currentMediaItemIndex + 1, track.queueItem())
     }
 
     fun addToQueue(track: Track) {
@@ -720,7 +769,7 @@ class PlaybackViewModel(
             playTrack(track)
             return
         }
-        controller.addMediaItem(track.toQueueMediaItem())
+        controller.addMediaItem(track.queueItem())
     }
 
     fun setVolume(volume: Float) {

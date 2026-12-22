@@ -44,6 +44,7 @@ class SonoraPlaybackService : MediaSessionService() {
     private lateinit var snapshotStore: PlaybackSnapshotStore
     private lateinit var snapshotWriter: SnapshotWriter
     private lateinit var recentStore: RecentTracksStore
+    private lateinit var downloadStore: DownloadStore
     private val errorPolicy = ErrorSkipPolicy()
     private var lastRecordedId: String? = null
     private var idleJob: Job? = null
@@ -103,6 +104,7 @@ class SonoraPlaybackService : MediaSessionService() {
             writePosition = { index, position -> snapshotStore.savePosition(index, position) },
         )
         recentStore = RecentTracksStore(appContext)
+        downloadStore = DownloadStore(appContext)
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -216,7 +218,14 @@ class SonoraPlaybackService : MediaSessionService() {
         if (currentPlayer.mediaItemCount > 0) return
         currentPlayer.shuffleModeEnabled = snapshot.shuffleModeEnabled
         currentPlayer.repeatMode = snapshot.repeatMode
-        currentPlayer.setMediaItems(tracks.map { it.toQueueMediaItem() }, index, position)
+        val downloadedUris = downloadStore.downloads.first().associate { entry ->
+            entry.track.id to android.net.Uri.fromFile(downloadStore.fileFor(entry)).toString()
+        }
+        currentPlayer.setMediaItems(
+            tracks.map { track -> track.toQueueMediaItem(downloadedUris[track.id]) },
+            index,
+            position,
+        )
         // Skip prepare for remote tracks so launching the app makes no network
         // calls until the user presses play (togglePlayback prepares then).
         if (!tracks[index].id.startsWith("yt:")) {

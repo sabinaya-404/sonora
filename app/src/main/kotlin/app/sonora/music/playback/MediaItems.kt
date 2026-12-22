@@ -20,12 +20,12 @@ fun Track.toMediaItem(mimeType: String? = null): MediaItem {
  * Queue-ready item: YouTube tracks use a `ytstream://` placeholder URI that
  * the playback service resolves to a fresh stream URL on demand.
  */
-fun Track.toQueueMediaItem(): MediaItem {
+fun Track.toQueueMediaItem(downloadedUri: String? = null): MediaItem {
     if (!id.startsWith("yt:")) return toMediaItem()
     val videoId = id.removePrefix("yt:")
     return MediaItem.Builder()
         .setMediaId(id)
-        .setUri("$YT_STREAM_SCHEME://$videoId".toUri())
+        .setUri((downloadedUri ?: "$YT_STREAM_SCHEME://$videoId").toUri())
         .setMediaMetadata(mediaMetadata())
         .build()
 }

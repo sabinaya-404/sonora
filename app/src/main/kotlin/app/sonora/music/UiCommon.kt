@@ -237,6 +237,10 @@ internal fun TrackOverflowMenu(
     playlists: List<app.sonora.music.playback.Playlist> = emptyList(),
     onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
     onRemoveFromPlaylist: ((Track) -> Unit)? = null,
+    downloadedIds: Set<String> = emptySet(),
+    downloadingIds: Set<String> = emptySet(),
+    onDownload: (Track) -> Unit = {},
+    onRemoveDownload: (Track) -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
     var choosingPlaylist by remember { mutableStateOf(false) }
@@ -303,6 +307,35 @@ internal fun TrackOverflowMenu(
                         text = { Text("Add to Playlist") },
                         onClick = { choosingPlaylist = true },
                     )
+                }
+                if (track.id.startsWith("yt:")) {
+                    when {
+                        track.id in downloadingIds -> {
+                            DropdownMenuItem(
+                                text = { Text("Downloading…") },
+                                onClick = {},
+                                enabled = false,
+                            )
+                        }
+                        track.id in downloadedIds -> {
+                            DropdownMenuItem(
+                                text = { Text("Remove Download") },
+                                onClick = {
+                                    expanded = false
+                                    onRemoveDownload(track)
+                                },
+                            )
+                        }
+                        else -> {
+                            DropdownMenuItem(
+                                text = { Text("Download") },
+                                onClick = {
+                                    expanded = false
+                                    onDownload(track)
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
