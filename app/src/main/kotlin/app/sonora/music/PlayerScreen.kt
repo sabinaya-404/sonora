@@ -105,6 +105,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sonora.model.Track
 import app.sonora.music.media.AudioPermissions
+import app.sonora.music.playback.LyricLine
+import app.sonora.music.playback.activeLyricIndex
 import app.sonora.music.playback.PlaybackUiState
 import app.sonora.music.playback.PlaybackViewModel
 import androidx.core.graphics.drawable.toBitmap
@@ -177,6 +179,10 @@ internal fun FullPlayerScreen(
     onJumpToQueueItem: (Int) -> Unit = {},
     onRemoveQueueItem: (Int) -> Unit = {},
     onMoveQueueItem: (Int, Int) -> Unit = { _, _ -> },
+    lyricsLines: List<LyricLine> = emptyList(),
+    isLoadingLyrics: Boolean = false,
+    lyricsInstrumental: Boolean = false,
+    onLoadLyrics: (Track) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -242,6 +248,10 @@ internal fun FullPlayerScreen(
 
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var showQueue by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
+    LaunchedEffect(showLyrics, track.id) {
+        if (showLyrics) onLoadLyrics(track)
+    }
     BoxWithConstraints(
         modifier = modifier
             .offset { IntOffset(0, dragOffset.roundToInt()) },
@@ -454,7 +464,7 @@ internal fun FullPlayerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 14.dp)
-                    .clickable { }
+                    .clickable { showLyrics = true }
                     .semantics { contentDescription = "Lyrics" },
             ) {
                 NoteGlyph(color = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
@@ -609,7 +619,7 @@ internal fun FullPlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                IconButton(onClick = {}) {
+                IconButton(onClick = { showLyrics = true }) {
                     LyricsGlyph(
                         color = accent,
                         modifier = Modifier
@@ -645,6 +655,16 @@ internal fun FullPlayerScreen(
             )
             }
         }
+        if (showLyrics) {
+            LyricsSheet(
+                lines = lyricsLines,
+                isLoading = isLoadingLyrics,
+                instrumental = lyricsInstrumental,
+                positionFlow = positionFlow,
+                onDismiss = { showLyrics = false },
+                onLineClick = { line -> line.timeMs?.let(onSeek) },
+            )
+        }
         if (showQueue) {
             QueueSheet(
                 tracks = queueTracks,
@@ -657,6 +677,100 @@ internal fun FullPlayerScreen(
                 onRemove = onRemoveQueueItem,
                 onMove = onMoveQueueItem,
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LyricsSheet(
+    lines: List<LyricLine>,
+    isLoading: Boolean,
+    instrumental: Boolean,
+    positionFlow: kotlinx.coroutines.flow.StateFlow<Long>,
+    onDismiss: () -> Unit,
+    onLineClick: (LyricLine) -> Unit,
+) {
+    val positionMs by positionFlow.collectAsStateWithLifecycle()
+    val activeIndex = activeLyricIndex(lines, positionMs)
+    val listState = rememberLazyListState()
+    LaunchedEffect(activeIndex) {
+        if (activeIndex >= 0) {
+            listState.animateScrollToItem(activeIndex)
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(modifier = Modifier.padding(bottom = 24.dp)) {
+            Text(
+                text = "Lyrics",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            when {
+                isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+                instrumental -> {
+                    Text(
+                        text = "This track is instrumental.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(20.dp),
+                    )
+                }
+                lines.isEmpty() -> {
+                    Text(
+                        text = "No lyrics found for this song.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(20.dp),
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(520.dp)
+                            .padding(top = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    ) {
+                        itemsIndexed(lines, key = { index, line -> "$index-${line.timeMs}-${line.text}" }) { index, line ->
+                            val isActive = index == activeIndex
+                            Text(
+                                text = line.text,
+                                style = if (isActive) {
+                                    MaterialTheme.typography.titleMedium
+                                } else {
+                                    MaterialTheme.typography.bodyLarge
+                                },
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isActive) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = line.timeMs != null) { onLineClick(line) }
+                                    .padding(vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

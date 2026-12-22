@@ -74,7 +74,7 @@ data class SyncedLine(val timeMs: Long, val text: String)
 
 private val SYNCED_LINE = Regex("""\[(\d+):(\d{2})(?:\.(\d{1,3}))?\](.*)""")
 
-internal fun parseSyncedLyrics(text: String): List<SyncedLine> =
+fun parseSyncedLyrics(text: String): List<SyncedLine> =
     text.lines().mapNotNull { line ->
         val match = SYNCED_LINE.matchEntire(line.trim()) ?: return@mapNotNull null
         val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null

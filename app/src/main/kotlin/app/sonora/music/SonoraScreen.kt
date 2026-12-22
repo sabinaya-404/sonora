@@ -304,6 +304,10 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         onJumpToQueueItem = viewModel::jumpToQueueItem,
                         onRemoveQueueItem = viewModel::removeQueueItem,
                         onMoveQueueItem = viewModel::moveQueueItem,
+                        lyricsLines = uiState.lyricsLines,
+                        isLoadingLyrics = uiState.isLoadingLyrics,
+                        lyricsInstrumental = uiState.lyricsInstrumental,
+                        onLoadLyrics = viewModel::loadLyrics,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(bottom = innerPadding.calculateBottomPadding()),

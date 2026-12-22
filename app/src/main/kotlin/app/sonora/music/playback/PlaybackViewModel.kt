@@ -15,7 +15,9 @@ import app.sonora.music.media.LocalMusicRepository
 import app.sonora.music.media.MediaStoreArtworkResolver
 import app.sonora.music.media.MediaStoreAudioTrackSource
 import app.sonora.music.media.MissingAudioPermissionException
+import app.sonora.sources.LrcLibClient
 import app.sonora.sources.YouTubeMusicSource
+import app.sonora.sources.parseSyncedLyrics
 import app.sonora.model.Track
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -45,6 +47,20 @@ import kotlinx.coroutines.withContext
 enum class HomeSectionLayout {
     CARDS,
     ROWS,
+}
+
+data class LyricLine(
+    val timeMs: Long?,
+    val text: String,
+)
+
+internal fun activeLyricIndex(lines: List<LyricLine>, positionMs: Long): Int {
+    var active = -1
+    lines.forEachIndexed { index, line ->
+        val time = line.timeMs ?: return@forEachIndexed
+        if (time <= positionMs) active = index
+    }
+    return active
 }
 
 data class HomeSection(
@@ -85,6 +101,10 @@ data class PlaybackUiState(
     val volume: Float = 1f,
     val recents: List<Track> = emptyList(),
     val favorites: List<Track> = emptyList(),
+    val lyricsTrackId: String? = null,
+    val lyricsLines: List<LyricLine> = emptyList(),
+    val isLoadingLyrics: Boolean = false,
+    val lyricsInstrumental: Boolean = false,
     val playlists: List<Playlist> = emptyList(),
     val isConnecting: Boolean = true,
     val connectionError: String? = null,
@@ -109,6 +129,7 @@ class PlaybackViewModel(
     private val favoritesStore = FavoritesStore(application)
     private val playlistsStore = PlaylistsStore(application)
     private val youTubeSource = YouTubeMusicSource()
+    private val lrcLibClient = LrcLibClient()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _uiState = MutableStateFlow(PlaybackUiState())
@@ -125,6 +146,7 @@ class PlaybackViewModel(
     private var searchJob: Job? = null
     private var moreJob: Job? = null
     private var playJob: Job? = null
+    private var lyricsJob: Job? = null
 
     // Declared before init: connect() runs during construction and needs it.
     private val controllerCallback = object : MediaController.Listener {
@@ -518,6 +540,45 @@ class PlaybackViewModel(
 
     fun toggleFavorite(track: Track) {
         viewModelScope.launch { favoritesStore.toggle(track) }
+    }
+
+    fun loadLyrics(track: Track) {
+        val state = _uiState.value
+        if (state.lyricsTrackId == track.id && (state.isLoadingLyrics || state.lyricsLines.isNotEmpty())) {
+            return
+        }
+        lyricsJob?.cancel()
+        _uiState.update {
+            it.copy(
+                lyricsTrackId = track.id,
+                lyricsLines = emptyList(),
+                isLoadingLyrics = true,
+                lyricsInstrumental = false,
+            )
+        }
+        lyricsJob = viewModelScope.launch {
+            val result = lrcLibClient.fetch(track.title, track.artist, track.durationMs)
+            if (_uiState.value.lyricsTrackId != track.id) return@launch
+            val synced = result?.syncedLyrics?.let { parseSyncedLyrics(it) }.orEmpty()
+            val plain = result?.plainLyrics
+            val lines = when {
+                result == null -> emptyList()
+                synced.isNotEmpty() -> synced.map { line -> LyricLine(line.timeMs, line.text) }
+                !plain.isNullOrBlank() -> plain
+                    .lines()
+                    .map { line -> line.trim() }
+                    .filter { line -> line.isNotEmpty() }
+                    .map { line -> LyricLine(null, line) }
+                else -> emptyList()
+            }
+            _uiState.update {
+                it.copy(
+                    lyricsLines = lines,
+                    isLoadingLyrics = false,
+                    lyricsInstrumental = result?.instrumental == true,
+                )
+            }
+        }
     }
 
     fun createPlaylist(name: String) {
