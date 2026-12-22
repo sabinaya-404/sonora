@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -71,6 +72,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,6 +104,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -264,11 +268,17 @@ internal fun FullPlayerScreen(
     LaunchedEffect(showLyrics, track.id) {
         if (showLyrics) onLoadLyrics(track)
     }
+    val sharpArtworkAlpha by animateFloatAsState(
+        targetValue = if (showLyrics) 0f else 1f,
+        animationSpec = tween(durationMillis = 300),
+        label = "sharpArtwork",
+    )
     BoxWithConstraints(
         modifier = modifier
             .offset { IntOffset(0, dragOffset.roundToInt()) },
     ) {
         val artworkSpacer = (maxHeight - 380.dp).coerceIn(0.dp, 340.dp)
+        val lyricsAreaHeight = if (showLyrics) artworkSpacer.coerceAtLeast(240.dp) else artworkSpacer
         val backdropState = ArtworkState(track.id, track.artworkUri, artwork)
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
@@ -322,7 +332,10 @@ internal fun FullPlayerScreen(
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .graphicsLayer {
+                            compositingStrategy = CompositingStrategy.Offscreen
+                            alpha = sharpArtworkAlpha
+                        }
                         .drawWithContent {
                             drawContent()
                             drawRect(
@@ -416,7 +429,33 @@ internal fun FullPlayerScreen(
                 }
             }
 
-            Spacer(Modifier.height(artworkSpacer))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(lyricsAreaHeight),
+            ) {
+                AnimatedContent(
+                    targetState = showLyrics,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(durationMillis = 260)) togetherWith
+                            fadeOut(animationSpec = tween(durationMillis = 200))
+                    },
+                    label = "lyricsArea",
+                ) { lyricsVisible ->
+                    if (lyricsVisible) {
+                        LyricsInline(
+                            lines = lyricsLines,
+                            isLoading = isLoadingLyrics,
+                            instrumental = lyricsInstrumental,
+                            positionFlow = positionFlow,
+                            onLineClick = { line -> line.timeMs?.let(onSeek) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Spacer(Modifier.fillMaxSize())
+                    }
+                }
+            }
 
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
             if (audioInfo != null) {
@@ -480,7 +519,7 @@ internal fun FullPlayerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 14.dp)
-                    .clickable { showLyrics = true }
+                    .clickable { showLyrics = !showLyrics }
                     .semantics { contentDescription = "Lyrics" },
             ) {
                 NoteGlyph(color = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
@@ -635,7 +674,7 @@ internal fun FullPlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                IconButton(onClick = { showLyrics = true }) {
+                IconButton(onClick = { showLyrics = !showLyrics }) {
                     LyricsGlyph(
                         color = accent,
                         modifier = Modifier
@@ -685,16 +724,6 @@ internal fun FullPlayerScreen(
                 onDismiss = { showTimer = false },
                 onSelectMinutes = onSetSleepTimer,
                 onSelectSpeed = onSetPlaybackSpeed,
-            )
-        }
-        if (showLyrics) {
-            LyricsSheet(
-                lines = lyricsLines,
-                isLoading = isLoadingLyrics,
-                instrumental = lyricsInstrumental,
-                positionFlow = positionFlow,
-                onDismiss = { showLyrics = false },
-                onLineClick = { line -> line.timeMs?.let(onSeek) },
             )
         }
         if (showQueue) {
@@ -863,91 +892,119 @@ private fun formatSpeed(speed: Float): String =
         "${speed}×"
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LyricsSheet(
+private fun LyricsInline(
     lines: List<LyricLine>,
     isLoading: Boolean,
     instrumental: Boolean,
     positionFlow: kotlinx.coroutines.flow.StateFlow<Long>,
-    onDismiss: () -> Unit,
     onLineClick: (LyricLine) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val positionMs by positionFlow.collectAsStateWithLifecycle()
     val activeIndex = activeLyricIndex(lines, positionMs)
     val listState = rememberLazyListState()
-    LaunchedEffect(activeIndex) {
-        if (activeIndex >= 0) {
-            listState.animateScrollToItem(activeIndex)
+    var viewportHeightPx by remember { mutableFloatStateOf(0f) }
+    var autoScrollSuppressedUntil by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) {
+                autoScrollSuppressedUntil = System.currentTimeMillis() + 4_000L
+            }
         }
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(modifier = Modifier.padding(bottom = 24.dp)) {
-            Text(
-                text = "Lyrics",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-            when {
-                isLoading -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
+    LaunchedEffect(activeIndex, lines) {
+        if (activeIndex >= 0 && System.currentTimeMillis() > autoScrollSuppressedUntil) {
+            val offset = (viewportHeightPx * 0.32f).toInt()
+            listState.animateScrollToItem(activeIndex, offset)
+        }
+    }
+    Box(modifier = modifier) {
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = Color.White.copy(alpha = 0.8f))
                 }
-                instrumental -> {
+            }
+            instrumental -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        text = "This track is instrumental.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(20.dp),
+                        text = "Instrumental",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.7f),
                     )
                 }
-                lines.isEmpty() -> {
+            }
+            lines.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        text = "No lyrics found for this song.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(20.dp),
+                        text = "No lyrics found.",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.7f),
                     )
                 }
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(520.dp)
-                            .padding(top = 8.dp),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    ) {
-                        itemsIndexed(lines, key = { index, line -> "$index-${line.timeMs}-${line.text}" }) { index, line ->
+            }
+            else -> {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { size -> viewportHeightPx = size.height.toFloat() }
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black),
+                                    startY = 0f,
+                                    endY = size.height * 0.18f,
+                                ),
+                                blendMode = BlendMode.DstOut,
+                            )
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color.Black, Color.Transparent),
+                                    startY = size.height * 0.82f,
+                                    endY = size.height,
+                                ),
+                                blendMode = BlendMode.DstOut,
+                            )
+                        },
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+                ) {
+                    itemsIndexed(lines, key = { index, line -> "$index-${line.timeMs}" }) { index, line ->
+                        if (line.text.isBlank()) {
+                            Spacer(Modifier.height(18.dp))
+                        } else {
                             val isActive = index == activeIndex
+                            val isPast = activeIndex >= 0 && index < activeIndex
                             Text(
                                 text = line.text,
-                                style = if (isActive) {
-                                    MaterialTheme.typography.titleMedium
-                                } else {
-                                    MaterialTheme.typography.bodyLarge
-                                },
-                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isActive) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontSize = if (isActive) 24.sp else 20.sp,
+                                ),
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                                color = Color.White.copy(
+                                    alpha = when {
+                                        isActive -> 1f
+                                        isPast -> 0.32f
+                                        else -> 0.55f
+                                    },
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .then(if (isActive) Modifier else Modifier.blur(1.2.dp))
                                     .clickable(enabled = line.timeMs != null) { onLineClick(line) }
-                                    .padding(vertical = 6.dp),
+                                    .padding(vertical = 9.dp),
                             )
                         }
                     }
