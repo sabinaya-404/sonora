@@ -37,6 +37,7 @@ object PlaybackSnapshotCodec {
             track.trackNumber?.let { number -> properties.setProperty("$prefix.trackNumber", number.toString()) }
             track.discNumber?.let { number -> properties.setProperty("$prefix.discNumber", number.toString()) }
             track.audioUri?.let { uri -> properties.setProperty("$prefix.audioUri", uri) }
+            track.albumId?.let { albumId -> properties.setProperty("$prefix.albumId", albumId.toString()) }
         }
         val writer = StringWriter()
         properties.store(writer, "Sonora playback snapshot")
@@ -93,6 +94,9 @@ object PlaybackSnapshotCodec {
                                 raw.toIntOrNull() ?: return null
                             },
                             audioUri = properties.getProperty("$prefix.audioUri"),
+                            albumId = properties.getProperty("$prefix.albumId")?.let { raw ->
+                                raw.toLongOrNull() ?: return null
+                            },
                         )
                     }
                 } else {

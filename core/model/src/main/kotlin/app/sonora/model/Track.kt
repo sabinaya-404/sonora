@@ -10,6 +10,7 @@ data class Track(
     val trackNumber: Int? = null,
     val discNumber: Int? = null,
     val audioUri: String? = null,
+    val albumId: Long? = null,
 )
 
 data class SourceCapabilities(

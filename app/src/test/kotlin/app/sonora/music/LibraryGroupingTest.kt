@@ -6,8 +6,8 @@ import org.junit.Test
 
 class LibraryGroupingTest {
 
-    private fun track(id: String, artist: String, album: String?) =
-        Track(id = id, title = "title$id", artist = artist, album = album)
+    private fun track(id: String, artist: String, album: String?, albumId: Long? = null) =
+        Track(id = id, title = "title$id", artist = artist, album = album, albumId = albumId)
 
     @Test
     fun groupByArtistSortsAndFallsBackForBlankArtist() {
@@ -47,7 +47,22 @@ class LibraryGroupingTest {
             ),
         )
 
-        assertEquals(listOf("apple", "Unknown album", "Zoo"), groups.map { it.first })
-        assertEquals(listOf("2"), groups[1].second.map { it.id })
+        assertEquals(listOf("apple", "Unknown album", "Zoo"), groups.map { it.name })
+        assertEquals(listOf("2"), groups[1].tracks.map { it.id })
+    }
+
+    @Test
+    fun groupByAlbumKeepsSameNameAlbumsWithDifferentIdsSeparate() {
+        val groups = groupTracksByAlbum(
+            listOf(
+                track("1", "A", "Greatest Hits", albumId = 10L),
+                track("2", "B", "Greatest Hits", albumId = 20L),
+                track("3", "A", "Greatest Hits", albumId = 10L),
+            ),
+        )
+
+        assertEquals(2, groups.size)
+        assertEquals(listOf("1", "3"), groups.first { it.key == "id:10" }.tracks.map { it.id })
+        assertEquals(listOf("2"), groups.first { it.key == "id:20" }.tracks.map { it.id })
     }
 }

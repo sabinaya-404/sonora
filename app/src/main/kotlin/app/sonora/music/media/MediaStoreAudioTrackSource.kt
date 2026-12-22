@@ -73,6 +73,7 @@ class MediaStoreAudioTrackSource(
                             ?.let { albumId ->
                                 ContentUris.withAppendedId(ALBUM_ART_URI, albumId).toString()
                             },
+                        albumId = cursor.getLong(albumIdIndex).takeIf { albumId -> albumId > 0L },
                     ),
                 )
             }

@@ -10,6 +10,7 @@ data class AudioTrackFields(
     val discNumber: Int?,
     val audioUri: String,
     val artworkUri: String? = null,
+    val albumId: Long? = null,
 )
 
 fun AudioTrackFields.toTrack(): Track {
@@ -25,5 +26,6 @@ fun AudioTrackFields.toTrack(): Track {
         trackNumber = safeTrackNumber,
         discNumber = safeDiscNumber,
         audioUri = audioUri,
+        albumId = albumId,
     )
 }

@@ -96,6 +96,7 @@ class PlaybackSnapshotCodecTest {
             trackNumber = 3,
             discNumber = 1,
             audioUri = "content://media/external/audio/media/42",
+            albumId = 42L,
         )
         val snapshot = PlaybackSnapshot(
             mediaIds = listOf(remote.id, local.id),

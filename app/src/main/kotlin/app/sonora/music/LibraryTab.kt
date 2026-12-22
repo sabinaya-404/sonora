@@ -60,12 +60,23 @@ internal fun groupTracksByArtist(tracks: List<Track>): List<Pair<String, List<Tr
         .map { entry -> entry.key to entry.value }
         .sortedBy { (name, _) -> name.lowercase() }
 
-internal fun groupTracksByAlbum(tracks: List<Track>): List<Pair<String, List<Track>>> =
+data class AlbumGroup(
+    val key: String,
+    val name: String,
+    val tracks: List<Track>,
+)
+
+internal fun albumKey(track: Track): String {
+    val name = track.album?.takeIf { it.isNotBlank() } ?: "Unknown album"
+    return track.albumId?.let { albumId -> "id:$albumId" } ?: "name:${name.lowercase()}"
+}
+
+internal fun groupTracksByAlbum(tracks: List<Track>): List<AlbumGroup> =
     tracks
-        .groupBy { track -> track.album?.takeIf { it.isNotBlank() } ?: "Unknown album" }
+        .groupBy { track -> albumKey(track) to (track.album?.takeIf { it.isNotBlank() } ?: "Unknown album") }
         .entries
-        .map { entry -> entry.key to entry.value }
-        .sortedBy { (name, _) -> name.lowercase() }
+        .map { entry -> AlbumGroup(entry.key.first, entry.key.second, entry.value) }
+        .sortedBy { group -> group.name.lowercase() }
 
 internal fun filterLibraryTracks(tracks: List<Track>, query: String): List<Track> {
     val normalized = query.trim().lowercase()
@@ -95,6 +106,7 @@ internal fun LibraryTab(
 ) {
     var section by rememberSaveable { mutableStateOf(SECTION_GROUPS) }
     var sectionKey by rememberSaveable { mutableStateOf("") }
+    var sectionTitle by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
 
     fun goBack() {
@@ -103,7 +115,10 @@ internal fun LibraryTab(
             SECTION_ALBUM_DETAIL -> SECTION_ALBUMS
             else -> SECTION_GROUPS
         }
-        if (section == SECTION_GROUPS) sectionKey = ""
+        if (section == SECTION_GROUPS) {
+            sectionKey = ""
+            sectionTitle = ""
+        }
     }
 
     BackHandler(enabled = section != SECTION_GROUPS) { goBack() }
@@ -129,7 +144,8 @@ internal fun LibraryTab(
                     SECTION_ARTISTS -> "Artists"
                     SECTION_ALBUMS -> "Albums"
                     SECTION_PLAYLISTS -> "Playlists"
-                    SECTION_ARTIST_DETAIL, SECTION_ALBUM_DETAIL -> sectionKey
+                    SECTION_ARTIST_DETAIL -> sectionKey
+                    SECTION_ALBUM_DETAIL -> sectionTitle.ifBlank { sectionKey }
                     else -> "Library"
                 },
                 showBack = section != SECTION_GROUPS,
@@ -154,9 +170,7 @@ internal fun LibraryTab(
                     (track.artist.takeIf { it.isNotBlank() } ?: "Unknown artist") == sectionKey
                 }
                 SECTION_ALBUM_DETAIL -> sortAlbumTracks(
-                    tracks.filter { track ->
-                        (track.album?.takeIf { it.isNotBlank() } ?: "Unknown album") == sectionKey
-                    },
+                    tracks.filter { track -> albumKey(track) == sectionKey },
                 )
                 else -> tracks
             }
@@ -255,21 +269,22 @@ internal fun LibraryTab(
                             modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
                         )
                     }
-                    items(albums.take(6).chunked(2), key = { pair -> "grid-${pair.first().first}" }) { pair ->
+                    items(albums.take(6).chunked(2), key = { pair -> "grid-${pair.first().key}" }) { pair ->
                         Row(
                             modifier = feedItemEnter()
                                 .fillMaxWidth()
                                 .padding(vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            pair.forEach { (name, albumTracks) ->
+                            pair.forEach { group ->
                                 AlbumGridCard(
-                                    name = name,
-                                    artist = albumTracks.firstOrNull()?.artist.orEmpty(),
-                                    artworkUri = albumTracks.firstOrNull()?.artworkUri,
+                                    name = group.name,
+                                    artist = group.tracks.firstOrNull()?.artist.orEmpty(),
+                                    artworkUri = group.tracks.firstOrNull()?.artworkUri,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
-                                        sectionKey = name
+                                        sectionKey = group.key
+                                        sectionTitle = group.name
                                         section = SECTION_ALBUM_DETAIL
                                     },
                                 )
@@ -315,17 +330,18 @@ internal fun LibraryTab(
                         )
                     }
                 }
-                items(albums, key = { (name, _) -> name }) { (name, albumTracks) ->
+                items(albums, key = { group -> group.key }) { group ->
                     Box(modifier = feedItemEnter()) {
                     GroupEntryRow(
-                        title = name,
+                        title = group.name,
                         subtitle = listOfNotNull(
-                            albumTracks.firstOrNull()?.artist,
-                            "${albumTracks.size} songs",
+                            group.tracks.firstOrNull()?.artist,
+                            "${group.tracks.size} songs",
                         ).joinToString(" • "),
-                        artworkUri = albumTracks.firstOrNull()?.artworkUri,
+                        artworkUri = group.tracks.firstOrNull()?.artworkUri,
                         onClick = {
-                            sectionKey = name
+                            sectionKey = group.key
+                            sectionTitle = group.name
                             section = SECTION_ALBUM_DETAIL
                         },
                     )
