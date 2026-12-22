@@ -230,6 +230,12 @@ internal fun FullPlayerScreen(
                 label = "backdrop",
             ) { state ->
                 // Blurred artwork underlay for the whole screen.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .aspectRatio(1f),
+                ) {
                 when {
                     state.uri != null && state.uri.startsWith("http") -> AsyncImage(
                         model = upscaleArtworkUrl(state.uri),
@@ -256,20 +262,23 @@ internal fun FullPlayerScreen(
                             .blur(28.dp),
                     )
                 }
+                }
                 // Sharp artwork fading into the blurred underlay: the gradient
                 // mask erases the bottom of this layer, revealing the identical
                 // blurred image beneath, so there is no visible seam.
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     colors = listOf(Color.Transparent, Color.Black),
-                                    startY = size.height * 0.3f,
-                                    endY = size.height * 0.62f,
+                                    startY = size.height * 0.45f,
+                                    endY = size.height,
                                 ),
                                 blendMode = BlendMode.DstOut,
                             )
@@ -296,15 +305,27 @@ internal fun FullPlayerScreen(
                         )
                     }
                 }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent),
+                            ),
+                        ),
+                )
             }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to tint.copy(alpha = 0.12f),
-                            0.5f to tint.copy(alpha = 0.55f),
-                            0.78f to tint.copy(alpha = 0.85f),
+                            0f to tint.copy(alpha = 0.1f),
+                            0.28f to tint.copy(alpha = 0.55f),
+                            0.45f to tint.copy(alpha = 0.92f),
+                            0.65f to tint.copy(alpha = 0.96f),
                             1f to Color.Black,
                         ),
                     ),
