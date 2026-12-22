@@ -166,10 +166,14 @@ internal fun FullPlayerScreen(
     val context = LocalContext.current
     var tint by remember(track.id) { mutableStateOf(Color(0xFF1C1C1E)) }
     val accent = remember(tint) {
+        // tint is the average color darkened for backgrounds; normalize it back
+        // up so artwork-derived accents stay visible on dark artwork too.
+        val brightest = maxOf(tint.red, tint.green, tint.blue)
+        val factor = if (brightest > 0.01f) (0.78f / brightest).coerceAtMost(6f) else 1f
         Color(
-            red = (tint.red * 2.4f).coerceAtMost(1f),
-            green = (tint.green * 2.4f).coerceAtMost(1f),
-            blue = (tint.blue * 2.4f).coerceAtMost(1f),
+            red = (tint.red * factor).coerceAtMost(1f),
+            green = (tint.green * factor).coerceAtMost(1f),
+            blue = (tint.blue * factor).coerceAtMost(1f),
             alpha = 1f,
         )
     }
@@ -323,10 +327,10 @@ internal fun FullPlayerScreen(
                     .background(
                         Brush.verticalGradient(
                             0f to tint.copy(alpha = 0.1f),
-                            0.28f to tint.copy(alpha = 0.55f),
-                            0.45f to tint.copy(alpha = 0.92f),
-                            0.65f to tint.copy(alpha = 0.96f),
-                            1f to Color.Black,
+                            0.3f to tint.copy(alpha = 0.5f),
+                            0.5f to accent.copy(alpha = 0.75f),
+                            0.75f to accent.copy(alpha = 0.62f),
+                            1f to accent.copy(alpha = 0.5f),
                         ),
                     ),
             )
