@@ -42,6 +42,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -95,6 +96,7 @@ private val MOODS = listOf(
     "Happy" to "feel good music",
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeTab(
     uiState: PlaybackUiState,
@@ -106,11 +108,16 @@ internal fun HomeTab(
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
-    LazyColumn(
-        state = listState,
+    PullToRefreshBox(
+        isRefreshing = uiState.isLoadingHome,
+        onRefresh = onRetryHome,
         modifier = Modifier
             .fillMaxSize()
             .padding(contentPadding),
+    ) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -187,7 +194,8 @@ internal fun HomeTab(
             }
         }
 
-        if (uiState.recents.isNotEmpty()) {
+        val homeRecents = uiState.recents.filter { track -> track.id.startsWith("yt:") }
+        if (homeRecents.isNotEmpty()) {
             item {
                 Text(
                     text = "Recents",
@@ -197,7 +205,7 @@ internal fun HomeTab(
                 )
             }
             items(
-                uiState.recents.take(6).chunked(2),
+                homeRecents.take(6).chunked(2),
                 key = { pair -> pair.first().id },
             ) { pair ->
                 Box(modifier = feedItemEnter()) {
@@ -262,6 +270,7 @@ internal fun HomeTab(
                 }
             }
         }
+    }
     }
 }
 

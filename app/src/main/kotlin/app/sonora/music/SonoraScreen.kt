@@ -167,7 +167,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
             if (tab == TAB_HOME) {
                 HomeTab(
                     uiState = uiState,
-                    onRetryHome = viewModel::loadHomeTracks,
+                    onRetryHome = viewModel::refreshHomeFeed,
                     onPlayNext = viewModel::playNext,
                     onAddToQueue = viewModel::addToQueue,
                     onMoodClick = { moodQuery ->

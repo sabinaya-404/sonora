@@ -222,6 +222,12 @@ class PlaybackViewModel(
         }
     }
 
+    fun refreshHomeFeed() {
+        if (_uiState.value.isLoadingHome) return
+        _uiState.update { it.copy(homeSections = emptyList(), homeErrorMessage = null) }
+        loadHomeTracks()
+    }
+
     fun loadHomeTracks() {
         val state = _uiState.value
         if (state.isLoadingHome) return
@@ -236,7 +242,8 @@ class PlaybackViewModel(
                 _uiState.value.recents
             }
             val sections = try {
-                loadNetworkHomeSections(recents)
+                // Home is the streaming feed; local plays stay in Library only.
+                loadNetworkHomeSections(recents.filter { track -> track.id.startsWith("yt:") })
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
