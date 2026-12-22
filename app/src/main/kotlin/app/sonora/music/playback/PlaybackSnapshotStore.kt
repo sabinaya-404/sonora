@@ -19,17 +19,30 @@ private val Context.playbackDataStore: DataStore<Preferences> by preferencesData
 )
 
 private val SNAPSHOT_KEY = stringPreferencesKey("snapshot")
+private val POSITION_KEY = stringPreferencesKey("position")
 
 class PlaybackSnapshotStore(
     private val dataStore: DataStore<Preferences>,
 ) {
     val snapshot: Flow<PlaybackSnapshot?> = dataStore.data.map { preferences ->
-        preferences[SNAPSHOT_KEY]?.let(PlaybackSnapshotCodec::decode)
+        val base = preferences[SNAPSHOT_KEY]?.let(PlaybackSnapshotCodec::decode) ?: return@map null
+        val position = preferences[POSITION_KEY]?.let(PlaybackSnapshotCodec::decodePosition)
+        if (position != null && position.first in base.mediaIds.indices) {
+            base.copy(currentIndex = position.first, positionMs = position.second)
+        } else {
+            base
+        }
     }
 
-    suspend fun save(snapshot: PlaybackSnapshot) {
+    suspend fun saveQueue(snapshot: PlaybackSnapshot) {
         dataStore.edit { preferences ->
             preferences[SNAPSHOT_KEY] = PlaybackSnapshotCodec.encode(snapshot)
+        }
+    }
+
+    suspend fun savePosition(currentIndex: Int, positionMs: Long) {
+        dataStore.edit { preferences ->
+            preferences[POSITION_KEY] = PlaybackSnapshotCodec.encodePosition(currentIndex, positionMs)
         }
     }
 

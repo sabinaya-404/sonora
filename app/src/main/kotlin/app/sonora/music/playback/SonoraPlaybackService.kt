@@ -15,6 +15,7 @@ import androidx.media3.session.MediaSessionService
 import app.sonora.music.media.LocalMusicRepository
 import app.sonora.music.media.MediaStoreAudioTrackSource
 import app.sonora.model.PlaybackSnapshot
+import app.sonora.model.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -69,7 +70,10 @@ class SonoraPlaybackService : MediaSessionService() {
         val appContext = applicationContext
         repository = LocalMusicRepository(MediaStoreAudioTrackSource(appContext))
         snapshotStore = PlaybackSnapshotStore.create(appContext)
-        snapshotWriter = SnapshotWriter { snapshot -> snapshotStore.save(snapshot) }
+        snapshotWriter = SnapshotWriter(
+            writeQueue = { snapshot -> snapshotStore.saveQueue(snapshot) },
+            writePosition = { index, position -> snapshotStore.savePosition(index, position) },
+        )
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -121,12 +125,14 @@ class SonoraPlaybackService : MediaSessionService() {
         playerToRelease?.release()
         scope.cancel()
         if (snapshot != null) {
-            // Bounded, best-effort final write: one small preferences edit, and
-            // the writer skips it when nothing changed. Periodic saves remain the
-            // primary process-death safety net.
+            // Bounded, best-effort final write: the writer skips unchanged
+            // parts. Periodic saves remain the primary process-death safety net.
             runBlocking {
                 withContext(Dispatchers.IO) {
-                    runCatching { snapshotWriter.save(snapshot) }
+                    runCatching {
+                        snapshotWriter.saveQueue(snapshot)
+                        snapshotWriter.savePosition(snapshot.currentIndex, snapshot.positionMs)
+                    }
                 }
             }
         }
@@ -162,7 +168,30 @@ class SonoraPlaybackService : MediaSessionService() {
 
     private suspend fun saveSnapshot() {
         val snapshot = captureSnapshot() ?: return
-        snapshotWriter.save(snapshot)
+        snapshotWriter.saveQueue(snapshot)
+        snapshotWriter.savePosition(snapshot.currentIndex, snapshot.positionMs)
+    }
+
+    private var cachedQueueIds: List<String> = emptyList()
+    private var cachedQueueTracks: List<Track> = emptyList()
+
+    private fun captureQueueTracks(
+        player: ExoPlayer,
+        currentIndex: Int,
+        currentDuration: Long,
+    ): List<Track> {
+        val ids = (0 until player.mediaItemCount).map { index ->
+            player.getMediaItemAt(index).mediaId
+        }
+        if (ids == cachedQueueIds) return cachedQueueTracks
+        val tracks = ids.indices.map { index ->
+            player.getMediaItemAt(index).toTrack(
+                if (index == currentIndex) currentDuration else 0L,
+            )
+        }
+        cachedQueueIds = ids
+        cachedQueueTracks = tracks
+        return tracks
     }
 
     private fun captureSnapshot(): PlaybackSnapshot? {
@@ -173,11 +202,7 @@ class SonoraPlaybackService : MediaSessionService() {
             .takeIf { duration -> duration != C.TIME_UNSET }
             ?.coerceAtLeast(0L)
             ?: 0L
-        val tracks = (0 until currentPlayer.mediaItemCount).map { index ->
-            currentPlayer.getMediaItemAt(index).toTrack(
-                if (index == currentIndex) currentDuration else 0L,
-            )
-        }
+        val tracks = captureQueueTracks(currentPlayer, currentIndex, currentDuration)
         return PlaybackSnapshot(
             mediaIds = tracks.map { track -> track.id },
             currentIndex = currentIndex,

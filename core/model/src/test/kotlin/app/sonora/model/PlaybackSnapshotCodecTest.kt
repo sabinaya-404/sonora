@@ -61,6 +61,13 @@ class PlaybackSnapshotCodecTest {
     }
 
     @Test
+    fun `position round-trips separately`() {
+        assertEquals(2 to 12_345L, PlaybackSnapshotCodec.decodePosition(PlaybackSnapshotCodec.encodePosition(2, 12_345L)))
+        assertNull(PlaybackSnapshotCodec.decodePosition("bogus"))
+        assertNull(PlaybackSnapshotCodec.decodePosition("-1:100"))
+    }
+
+    @Test
     fun `round-trip keeps an empty position`() {
         val snapshot = PlaybackSnapshot(listOf("local:1"), 0, 0L)
 

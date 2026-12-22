@@ -43,6 +43,18 @@ object PlaybackSnapshotCodec {
         return writer.toString()
     }
 
+    fun encodePosition(currentIndex: Int, positionMs: Long): String =
+        "$currentIndex:$positionMs"
+
+    fun decodePosition(value: String): Pair<Int, Long>? {
+        val parts = value.split(":")
+        if (parts.size != 2) return null
+        val index = parts[0].toIntOrNull() ?: return null
+        val positionMs = parts[1].toLongOrNull() ?: return null
+        if (index < 0 || positionMs < 0L) return null
+        return index to positionMs
+    }
+
     fun decode(value: String): PlaybackSnapshot? {
         val properties = Properties()
         return try {
