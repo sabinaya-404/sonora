@@ -77,13 +77,19 @@ internal fun filterLibraryTracks(tracks: List<Track>, query: String): List<Track
     }
 }
 
+internal fun sortAlbumTracks(tracks: List<Track>): List<Track> = tracks.sortedWith(
+    compareBy<Track> { track -> track.discNumber ?: Int.MAX_VALUE }
+        .thenBy { track -> track.trackNumber ?: Int.MAX_VALUE }
+        .thenBy { track -> track.title.lowercase() },
+)
+
 @Composable
 internal fun LibraryTab(
     uiState: PlaybackUiState,
     onRetry: () -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
-    onPlayTrack: (Track) -> Unit,
+    onPlayTrack: (Track, List<Track>) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
@@ -147,9 +153,11 @@ internal fun LibraryTab(
                 SECTION_ARTIST_DETAIL -> tracks.filter { track ->
                     (track.artist.takeIf { it.isNotBlank() } ?: "Unknown artist") == sectionKey
                 }
-                SECTION_ALBUM_DETAIL -> tracks.filter { track ->
-                    (track.album?.takeIf { it.isNotBlank() } ?: "Unknown album") == sectionKey
-                }
+                SECTION_ALBUM_DETAIL -> sortAlbumTracks(
+                    tracks.filter { track ->
+                        (track.album?.takeIf { it.isNotBlank() } ?: "Unknown album") == sectionKey
+                    },
+                )
                 else -> tracks
             }
             if (detailTracks.isEmpty()) {
@@ -169,6 +177,7 @@ internal fun LibraryTab(
                 Box(modifier = feedItemEnter()) {
                     LibraryTrackRow(
                         track = track,
+                        queue = detailTracks,
                         onPlayTrack = onPlayTrack,
                         onPlayNext = onPlayNext,
                         onAddToQueue = onAddToQueue,
@@ -542,7 +551,8 @@ private fun GroupEntryRow(
 @Composable
 private fun LibraryTrackRow(
     track: Track,
-    onPlayTrack: (Track) -> Unit,
+    queue: List<Track>,
+    onPlayTrack: (Track, List<Track>) -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
 ) {
@@ -580,6 +590,6 @@ private fun LibraryTrackRow(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onPlayTrack(track) },
+            .clickable { onPlayTrack(track, queue) },
     )
 }

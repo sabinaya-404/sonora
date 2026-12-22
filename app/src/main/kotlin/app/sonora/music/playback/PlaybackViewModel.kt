@@ -379,12 +379,14 @@ class PlaybackViewModel(
         }
     }
 
-    fun playTrack(track: Track) {
+    fun playTrack(track: Track, queue: List<Track>? = null) {
         if (track.id.startsWith("yt:")) {
             playYouTubeTrack(track)
             return
         }
-        val tracks = _uiState.value.tracks
+        val tracks = queue?.takeIf { candidate ->
+            candidate.any { queued -> queued.id == track.id }
+        } ?: _uiState.value.tracks
         if (tracks.isEmpty()) {
             pendingTrack = track
             scan()

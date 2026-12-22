@@ -175,7 +175,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         selectedTab = TAB_SEARCH
                         viewModel.searchYouTube(moodQuery)
                     },
-                    onPlayTrack = viewModel::playTrack,
+                    onPlayTrack = { track -> viewModel.playTrack(track) },
                     listState = homeListState,
                     contentPadding = tabContentPadding,
                 )
@@ -195,7 +195,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     onLoadMore = viewModel::loadMoreSearchResults,
                     onPlayNext = viewModel::playNext,
                     onAddToQueue = viewModel::addToQueue,
-                    onPlayTrack = viewModel::playTrack,
+                    onPlayTrack = { track -> viewModel.playTrack(track) },
                     listState = searchListState,
                     contentPadding = tabContentPadding,
                 )
@@ -215,7 +215,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     },
                     onPlayNext = viewModel::playNext,
                     onAddToQueue = viewModel::addToQueue,
-                    onPlayTrack = viewModel::playTrack,
+                    onPlayTrack = { track, queue -> viewModel.playTrack(track, queue) },
                     listState = libraryListState,
                     contentPadding = tabContentPadding,
                 )

@@ -25,6 +25,19 @@ class LibraryGroupingTest {
     }
 
     @Test
+    fun sortAlbumTracksOrdersByDiscThenTrackNumberThenTitle() {
+        val album = listOf(
+            Track(id = "3", title = "Third", artist = "A", trackNumber = 3, discNumber = 1),
+            Track(id = "1", title = "First", artist = "A", trackNumber = 1, discNumber = 1),
+            Track(id = "2", title = "Second", artist = "A", trackNumber = 2, discNumber = 1),
+            Track(id = "4", title = "Disc Two Opener", artist = "A", trackNumber = 1, discNumber = 2),
+            Track(id = "5", title = "Untracked", artist = "A"),
+        )
+
+        assertEquals(listOf("1", "2", "3", "4", "5"), sortAlbumTracks(album).map { it.id })
+    }
+
+    @Test
     fun groupByAlbumSortsAndFallsBackForNullAlbum() {
         val groups = groupTracksByAlbum(
             listOf(
