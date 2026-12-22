@@ -241,6 +241,7 @@ internal fun TrackOverflowMenu(
     downloadingIds: Set<String> = emptySet(),
     onDownload: (Track) -> Unit = {},
     onRemoveDownload: (Track) -> Unit = {},
+    onSleepTimer: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var choosingPlaylist by remember { mutableStateOf(false) }
@@ -294,6 +295,15 @@ internal fun TrackOverflowMenu(
                         onAddToQueue(track)
                     },
                 )
+                if (onSleepTimer != null) {
+                    DropdownMenuItem(
+                        text = { Text("Sleep timer") },
+                        onClick = {
+                            expanded = false
+                            onSleepTimer()
+                        },
+                    )
+                }
                 if (onRemoveFromPlaylist != null) {
                     DropdownMenuItem(
                         text = { Text("Remove from Playlist") },

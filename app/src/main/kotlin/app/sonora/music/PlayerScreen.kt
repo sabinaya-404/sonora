@@ -265,6 +265,9 @@ internal fun FullPlayerScreen(
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
+    LaunchedEffect(track.id) {
+        onLoadLyrics(track)
+    }
     LaunchedEffect(showLyrics, track.id) {
         if (showLyrics) onLoadLyrics(track)
     }
@@ -512,25 +515,28 @@ internal fun FullPlayerScreen(
                     downloadingIds = downloadingIds,
                     onDownload = onDownloadTrack,
                     onRemoveDownload = onRemoveDownload,
+                    onSleepTimer = { showTimer = true },
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 14.dp)
-                    .clickable { showLyrics = !showLyrics }
-                    .semantics { contentDescription = "Lyrics" },
-            ) {
-                NoteGlyph(color = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
-                Text(
-                    text = "Lyrics",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                ChevronRightGlyph(color = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+            if (!showLyrics) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, top = 14.dp, end = 12.dp)
+                        .clickable { showLyrics = !showLyrics }
+                        .semantics { contentDescription = "Lyrics" },
+                ) {
+                    Text(
+                        text = lyricsLines.firstOrNull { it.text.isNotBlank() }?.text ?: "Lyrics",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChevronRightGlyph(color = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                }
             }
             if (errorMessage != null) {
                 Text(
@@ -547,7 +553,7 @@ internal fun FullPlayerScreen(
                 positionFlow = positionFlow,
                 durationMs = durationMs,
                 onSeek = onSeek,
-                showRemaining = true,
+                showRemaining = false,
                 trackColor = accent,
                 labelColor = Color.White.copy(alpha = 0.7f),
             )
@@ -682,16 +688,15 @@ internal fun FullPlayerScreen(
                             .semantics { contentDescription = "Lyrics" },
                     )
                 }
-                IconButton(onClick = { showTimer = true }) {
-                    TimerGlyph(
-                        color = if (sleepTimerMinutes != 0) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            accent
-                        },
-                        modifier = Modifier
-                            .size(26.dp)
-                            .semantics { contentDescription = "Sleep timer and playback speed" },
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .semantics { contentDescription = "Audio output: This phone" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AirPlayGlyph(
+                        color = accent,
+                        modifier = Modifier.size(26.dp),
                     )
                 }
                 IconButton(onClick = { showQueue = true }) {
