@@ -308,6 +308,12 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         isLoadingLyrics = uiState.isLoadingLyrics,
                         lyricsInstrumental = uiState.lyricsInstrumental,
                         onLoadLyrics = viewModel::loadLyrics,
+                        sleepTimerMinutes = uiState.sleepTimerMinutes,
+                        sleepTimerEndsAtMs = uiState.sleepTimerEndsAtMs,
+                        sleepAtTrackEnd = uiState.sleepAtTrackEnd,
+                        playbackSpeed = uiState.playbackSpeed,
+                        onSetSleepTimer = viewModel::setSleepTimerMinutes,
+                        onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(bottom = innerPadding.calculateBottomPadding()),

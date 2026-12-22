@@ -174,6 +174,43 @@ fun LyricsGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun TimerGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val center = Offset(size.width * 0.5f, size.height * 0.58f)
+        drawCircle(
+            color,
+            radius = size.width * 0.34f,
+            center = center,
+            style = Stroke(width = 1.8.dp.toPx()),
+        )
+        drawLine(
+            color,
+            start = center,
+            end = Offset(center.x, center.y - size.height * 0.2f),
+            strokeWidth = 1.8.dp.toPx(),
+        )
+        drawLine(
+            color,
+            start = center,
+            end = Offset(center.x + size.width * 0.14f, center.y + size.height * 0.06f),
+            strokeWidth = 1.8.dp.toPx(),
+        )
+        drawLine(
+            color,
+            start = Offset(size.width * 0.38f, size.height * 0.1f),
+            end = Offset(size.width * 0.62f, size.height * 0.1f),
+            strokeWidth = 1.8.dp.toPx(),
+        )
+        drawLine(
+            color,
+            start = center.copy(y = size.height * 0.14f),
+            end = Offset(center.x, center.y - size.width * 0.34f),
+            strokeWidth = 1.8.dp.toPx(),
+        )
+    }
+}
+
+@Composable
 fun AirPlayGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         drawRoundRect(

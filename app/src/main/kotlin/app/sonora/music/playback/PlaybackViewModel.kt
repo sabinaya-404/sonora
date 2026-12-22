@@ -21,6 +21,7 @@ import app.sonora.sources.parseSyncedLyrics
 import app.sonora.model.Track
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -106,6 +107,10 @@ data class PlaybackUiState(
     val isLoadingLyrics: Boolean = false,
     val lyricsInstrumental: Boolean = false,
     val playlists: List<Playlist> = emptyList(),
+    val sleepTimerMinutes: Int = 0,
+    val sleepTimerEndsAtMs: Long = 0L,
+    val sleepAtTrackEnd: Boolean = false,
+    val playbackSpeed: Float = 1f,
     val isConnecting: Boolean = true,
     val connectionError: String? = null,
     val homeSections: List<HomeSection> = emptyList(),
@@ -147,6 +152,8 @@ class PlaybackViewModel(
     private var moreJob: Job? = null
     private var playJob: Job? = null
     private var lyricsJob: Job? = null
+    private var sleepJob: Job? = null
+    private var sleepEndTrackId: String? = null
 
     // Declared before init: connect() runs during construction and needs it.
     private val controllerCallback = object : MediaController.Listener {
@@ -162,6 +169,9 @@ class PlaybackViewModel(
                     queueIndex = -1,
                     isPlaying = false,
                     isBuffering = false,
+                    sleepTimerMinutes = 0,
+                    sleepTimerEndsAtMs = 0L,
+                    sleepAtTrackEnd = false,
                     isConnecting = false,
                     connectionError = "Playback disconnected.",
                 )
@@ -538,6 +548,48 @@ class PlaybackViewModel(
         }
     }
 
+    fun setSleepTimerMinutes(minutes: Int) {
+        sleepJob?.cancel()
+        sleepJob = null
+        sleepEndTrackId = null
+        when {
+            minutes == 0 -> {
+                _uiState.update {
+                    it.copy(sleepTimerMinutes = 0, sleepTimerEndsAtMs = 0L, sleepAtTrackEnd = false)
+                }
+            }
+            minutes < 0 -> {
+                sleepEndTrackId = _uiState.value.currentTrack?.id
+                _uiState.update {
+                    it.copy(sleepTimerMinutes = -1, sleepTimerEndsAtMs = 0L, sleepAtTrackEnd = true)
+                }
+            }
+            else -> {
+                val endsAt = System.currentTimeMillis() + minutes * 60_000L
+                _uiState.update {
+                    it.copy(
+                        sleepTimerMinutes = minutes,
+                        sleepTimerEndsAtMs = endsAt,
+                        sleepAtTrackEnd = false,
+                    )
+                }
+                sleepJob = viewModelScope.launch {
+                    delay(minutes * 60_000L)
+                    mediaController?.pause()
+                    sleepEndTrackId = null
+                    _uiState.update {
+                        it.copy(sleepTimerMinutes = 0, sleepTimerEndsAtMs = 0L, sleepAtTrackEnd = false)
+                    }
+                }
+            }
+        }
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        _uiState.update { it.copy(playbackSpeed = speed) }
+        mediaController?.playbackParameters = PlaybackParameters(speed, 1f)
+    }
+
     fun toggleFavorite(track: Track) {
         viewModelScope.launch { favoritesStore.toggle(track) }
     }
@@ -764,8 +816,18 @@ class PlaybackViewModel(
                 if (index == controller.currentMediaItemIndex) controller.duration else 0L,
             )
         }
+        val sleepFired = _uiState.value.sleepAtTrackEnd &&
+            sleepEndTrackId != null &&
+            trackId != null &&
+            trackId != sleepEndTrackId
+        if (sleepFired) {
+            controller.pause()
+            sleepEndTrackId = null
+        }
         _uiState.update {
             it.copy(
+                sleepTimerMinutes = if (sleepFired) 0 else it.sleepTimerMinutes,
+                sleepAtTrackEnd = if (sleepFired) false else it.sleepAtTrackEnd,
                 currentTrack = track,
                 queueTracks = queueTracks,
                 queueIndex = controller.currentMediaItemIndex,

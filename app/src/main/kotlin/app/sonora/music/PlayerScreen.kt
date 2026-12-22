@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -183,6 +184,12 @@ internal fun FullPlayerScreen(
     isLoadingLyrics: Boolean = false,
     lyricsInstrumental: Boolean = false,
     onLoadLyrics: (Track) -> Unit = {},
+    sleepTimerMinutes: Int = 0,
+    sleepTimerEndsAtMs: Long = 0L,
+    sleepAtTrackEnd: Boolean = false,
+    playbackSpeed: Float = 1f,
+    onSetSleepTimer: (Int) -> Unit = {},
+    onSetPlaybackSpeed: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -249,6 +256,7 @@ internal fun FullPlayerScreen(
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
+    var showTimer by remember { mutableStateOf(false) }
     LaunchedEffect(showLyrics, track.id) {
         if (showLyrics) onLoadLyrics(track)
     }
@@ -627,12 +635,16 @@ internal fun FullPlayerScreen(
                             .semantics { contentDescription = "Lyrics" },
                     )
                 }
-                IconButton(onClick = {}) {
-                    AirPlayGlyph(
-                        color = accent,
+                IconButton(onClick = { showTimer = true }) {
+                    TimerGlyph(
+                        color = if (sleepTimerMinutes != 0) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            accent
+                        },
                         modifier = Modifier
                             .size(26.dp)
-                            .semantics { contentDescription = "AirPlay" },
+                            .semantics { contentDescription = "Sleep timer and playback speed" },
                     )
                 }
                 IconButton(onClick = { showQueue = true }) {
@@ -654,6 +666,18 @@ internal fun FullPlayerScreen(
                     .padding(top = 2.dp),
             )
             }
+        }
+        if (showTimer) {
+            TimerSheet(
+                selectedMinutes = sleepTimerMinutes,
+                endsAtMs = sleepTimerEndsAtMs,
+                atTrackEnd = sleepAtTrackEnd,
+                playbackSpeed = playbackSpeed,
+                positionFlow = positionFlow,
+                onDismiss = { showTimer = false },
+                onSelectMinutes = onSetSleepTimer,
+                onSelectSpeed = onSetPlaybackSpeed,
+            )
         }
         if (showLyrics) {
             LyricsSheet(
@@ -680,6 +704,156 @@ internal fun FullPlayerScreen(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimerSheet(
+    selectedMinutes: Int,
+    endsAtMs: Long,
+    atTrackEnd: Boolean,
+    playbackSpeed: Float,
+    positionFlow: kotlinx.coroutines.flow.StateFlow<Long>,
+    onDismiss: () -> Unit,
+    onSelectMinutes: (Int) -> Unit,
+    onSelectSpeed: (Float) -> Unit,
+) {
+    val positionMs by positionFlow.collectAsStateWithLifecycle()
+    val remainingMs = (endsAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
+    val timerOptions = listOf(
+        0 to "Off",
+        -1 to "End of track",
+        5 to "5 minutes",
+        10 to "10 minutes",
+        15 to "15 minutes",
+        30 to "30 minutes",
+        45 to "45 minutes",
+        60 to "1 hour",
+    )
+    val speedOptions = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = "Sleep timer",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            if (atTrackEnd) {
+                Text(
+                    text = "Playback stops when this track ends.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            } else if (endsAtMs > 0L) {
+                Text(
+                    text = "Stops in ${formatDuration(remainingMs)}.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            timerOptions.forEach { (minutes, label) ->
+                val selected = minutes == selectedMinutes
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            onSelectMinutes(minutes)
+                            onDismiss()
+                        }
+                        .padding(vertical = 12.dp)
+                        .semantics {
+                            contentDescription = if (selected) "$label, selected" else label
+                        },
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selected) {
+                        Text(
+                            text = "✓",
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { contentDescription = "Selected" },
+                        )
+                    }
+                }
+            }
+            Text(
+                text = "Playback speed",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 24.dp),
+            ) {
+                speedOptions.forEach { speed ->
+                    val selected = speed == playbackSpeed
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                            )
+                            .clickable {
+                                onSelectSpeed(speed)
+                                onDismiss()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .semantics {
+                                contentDescription = "Playback speed ${formatSpeed(speed)}" +
+                                    if (selected) ", selected" else ""
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = formatSpeed(speed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatSpeed(speed: Float): String =
+    if (speed == speed.toInt().toFloat()) {
+        "${speed.toInt()}×"
+    } else {
+        "${speed}×"
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
