@@ -274,6 +274,8 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         isBuffering = uiState.isBuffering,
                         errorMessage = uiState.errorMessage,
                         audioInfo = uiState.audioInfo,
+                        isFavorite = uiState.favorites.any { favorite -> favorite.id == track.id },
+                        onToggleFavorite = { viewModel.toggleFavorite(track) },
                         isShuffleEnabled = uiState.isShuffleEnabled,
                         repeatMode = uiState.repeatMode,
                         positionFlow = viewModel.positionMs,

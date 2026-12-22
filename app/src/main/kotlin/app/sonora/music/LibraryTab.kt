@@ -50,6 +50,7 @@ private const val SECTION_SONGS = "songs"
 private const val SECTION_ARTISTS = "artists"
 private const val SECTION_ALBUMS = "albums"
 private const val SECTION_PLAYLISTS = "playlists"
+private const val SECTION_LIKED = "liked"
 private const val SECTION_ARTIST_DETAIL = "artist_detail"
 private const val SECTION_ALBUM_DETAIL = "album_detail"
 
@@ -144,6 +145,7 @@ internal fun LibraryTab(
                     SECTION_ARTISTS -> "Artists"
                     SECTION_ALBUMS -> "Albums"
                     SECTION_PLAYLISTS -> "Playlists"
+                    SECTION_LIKED -> "Liked Songs"
                     SECTION_ARTIST_DETAIL -> sectionKey
                     SECTION_ALBUM_DETAIL -> sectionTitle.ifBlank { sectionKey }
                     else -> "Library"
@@ -163,9 +165,11 @@ internal fun LibraryTab(
         }
 
         if (section != SECTION_GROUPS && (section == SECTION_SONGS ||
-                section == SECTION_ARTIST_DETAIL || section == SECTION_ALBUM_DETAIL)
+                section == SECTION_ARTIST_DETAIL || section == SECTION_ALBUM_DETAIL ||
+                section == SECTION_LIKED)
         ) {
             val detailTracks = when (section) {
+                SECTION_LIKED -> uiState.favorites
                 SECTION_ARTIST_DETAIL -> tracks.filter { track ->
                     (track.artist.takeIf { it.isNotBlank() } ?: "Unknown artist") == sectionKey
                 }
@@ -177,10 +181,11 @@ internal fun LibraryTab(
             if (detailTracks.isEmpty()) {
                 item {
                     Text(
-                        text = if (query.isBlank()) {
-                            "No audio files found."
-                        } else {
-                            "No songs match your search."
+                        text = when {
+                            section == SECTION_LIKED ->
+                                "No liked songs yet. Tap the star on a song to add it here."
+                            query.isBlank() -> "No audio files found."
+                            else -> "No songs match your search."
                         },
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -226,6 +231,12 @@ internal fun LibraryTab(
                             label = "Playlists",
                             onClick = { section = SECTION_PLAYLISTS },
                         ) { color -> ListGlyph(color) }
+                        LibraryDivider()
+                        LibraryGroupRow(
+                            label = "Liked Songs",
+                            count = uiState.favorites.size,
+                            onClick = { section = SECTION_LIKED },
+                        ) { color -> StarGlyph(color) }
                         LibraryDivider()
                         LibraryGroupRow(
                             label = "Artists",

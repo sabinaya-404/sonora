@@ -84,6 +84,7 @@ data class PlaybackUiState(
     val artwork: Bitmap? = null,
     val volume: Float = 1f,
     val recents: List<Track> = emptyList(),
+    val favorites: List<Track> = emptyList(),
     val isConnecting: Boolean = true,
     val connectionError: String? = null,
     val homeSections: List<HomeSection> = emptyList(),
@@ -104,6 +105,7 @@ class PlaybackViewModel(
     private val repository = LocalMusicRepository(MediaStoreAudioTrackSource(application))
     private val artworkResolver = MediaStoreArtworkResolver(application)
     private val recentStore = RecentTracksStore(application)
+    private val favoritesStore = FavoritesStore(application)
     private val youTubeSource = YouTubeMusicSource()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -187,6 +189,11 @@ class PlaybackViewModel(
         scope.launch {
             recentStore.recents.collect { tracks ->
                 _uiState.update { it.copy(recents = tracks) }
+            }
+        }
+        scope.launch {
+            favoritesStore.favorites.collect { tracks ->
+                _uiState.update { it.copy(favorites = tracks) }
             }
         }
         scope.launch {
@@ -500,6 +507,10 @@ class PlaybackViewModel(
             }
             controller.play()
         }
+    }
+
+    fun toggleFavorite(track: Track) {
+        viewModelScope.launch { favoritesStore.toggle(track) }
     }
 
     fun jumpToQueueItem(index: Int) {

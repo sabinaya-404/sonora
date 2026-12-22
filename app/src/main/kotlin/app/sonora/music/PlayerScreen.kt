@@ -168,6 +168,8 @@ internal fun FullPlayerScreen(
     onCycleRepeat: () -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
     queueTracks: List<Track> = emptyList(),
     queueIndex: Int = -1,
     onJumpToQueueItem: (Int) -> Unit = {},
@@ -420,6 +422,21 @@ internal fun FullPlayerScreen(
                         color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = onToggleFavorite) {
+                    StarGlyph(
+                        color = if (isFavorite) accent else Color.White.copy(alpha = 0.75f),
+                        modifier = Modifier
+                            .size(24.dp)
+                            .semantics {
+                                contentDescription = if (isFavorite) {
+                                    "Remove from favorites"
+                                } else {
+                                    "Add to favorites"
+                                }
+                            },
+                        filled = isFavorite,
                     )
                 }
                 TrackOverflowMenu(
