@@ -18,6 +18,8 @@ import java.io.IOException
  * retrying resolution once when the stream URL has expired (HTTP 403).
  * All other schemes delegate unchanged.
  */
+const val YT_STREAM_SCHEME = "ytstream"
+
 private const val STREAM_OPEN_ATTEMPTS = 2
 
 @UnstableApi
@@ -63,7 +65,7 @@ class ResolvingDataSource(
     override fun getResponseHeaders() = activeSource.responseHeaders
 
     companion object {
-        const val SCHEME = "ytstream"
+        const val SCHEME = YT_STREAM_SCHEME
         private const val TIMEOUT_MS = 15_000
 
         internal val streamUrlCache = StreamUrlCache()
