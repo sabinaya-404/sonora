@@ -71,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -84,6 +85,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -203,18 +205,38 @@ internal fun FullPlayerScreen(
             .offset { IntOffset(0, dragOffset.roundToInt()) },
     ) {
         val artworkHeight = maxWidth - 48.dp
-        val artworkSpacer = (maxHeight - artworkHeight - 380.dp).coerceIn(0.dp, 200.dp)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to tint,
-                        0.6f to tint.copy(alpha = 0.9f),
-                        1f to Color.Black,
+        val artworkSpacer = (maxHeight - artworkHeight - 380.dp).coerceIn(0.dp, 56.dp)
+        Box(modifier = Modifier.fillMaxSize()) {
+            when {
+                track.artworkUri?.startsWith("http") == true -> AsyncImage(
+                    model = upscaleArtworkUrl(track.artworkUri!!),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(28.dp),
+                )
+                artwork != null -> Image(
+                    bitmap = artwork.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(28.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to tint.copy(alpha = 0.55f),
+                            0.6f to tint.copy(alpha = 0.85f),
+                            1f to Color.Black,
+                        ),
                     ),
-                ),
-        )
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -285,7 +307,6 @@ internal fun FullPlayerScreen(
                     upscale = true,
                 )
             }
-
             Spacer(Modifier.height(24.dp + artworkSpacer))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
