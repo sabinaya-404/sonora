@@ -9,8 +9,9 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.search.SearchExtractor
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
-import org.schabi.newpipe.extractor.stream.StreamInfo
 import kotlinx.coroutines.sync.Mutex
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import kotlinx.coroutines.sync.withLock
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.IOException
@@ -109,8 +110,11 @@ class YouTubeMusicSource : MusicSource {
         val videoId = trackId.removePrefix(PREFIX)
         try {
             val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$videoId")
-            val best = info.audioStreams
-                .filter { stream -> stream.content.isNotBlank() }
+            val candidates = info.audioStreams.filter { stream -> stream.content.isNotBlank() }
+            val progressive = candidates.filter { stream ->
+                stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+            }
+            val best = (progressive.ifEmpty { candidates })
                 .maxByOrNull { stream -> stream.averageBitrate }
                 ?: throw SourceException(id, "No audio stream available for $videoId")
             return AudioStream(url = best.content, mimeType = best.format?.mimeType ?: "audio/webm")

@@ -44,7 +44,7 @@ class ResolvingDataSource(
         }
         val videoId = uri.host ?: throw IOException("Missing video id in $uri")
         return runBlocking {
-            openResolvedStream(videoId, resolveStream) { stream ->
+            openResolvedStream(videoId, resolveStream, cache = streamUrlCache) { stream ->
                 val httpSource = httpFactory.createDataSource()
                 transferListeners.forEach { listener -> httpSource.addTransferListener(listener) }
                 activeSource = httpSource
@@ -66,6 +66,8 @@ class ResolvingDataSource(
         const val SCHEME = "ytstream"
         private const val TIMEOUT_MS = 15_000
 
+        internal val streamUrlCache = StreamUrlCache()
+
         @UnstableApi
         fun createFactory(context: android.content.Context): DataSource.Factory {
             val httpFactory = DefaultHttpDataSource.Factory()
@@ -86,22 +88,62 @@ class ResolvingDataSource(
     }
 }
 
+internal class StreamUrlCache(
+    private val ttlMs: Long = 30 * 60 * 1000L,
+    private val maxEntries: Int = 128,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+) {
+    private data class Entry(val url: String, val expiresAtMs: Long)
+
+    private val entries = java.util.concurrent.ConcurrentHashMap<String, Entry>()
+
+    fun get(videoId: String): String? {
+        val entry = entries[videoId] ?: return null
+        if (nowMs() >= entry.expiresAtMs) {
+            entries.remove(videoId, entry)
+            return null
+        }
+        return entry.url
+    }
+
+    fun put(videoId: String, url: String) {
+        while (entries.size >= maxEntries) {
+            val victim = entries.minByOrNull { (_, entry) -> entry.expiresAtMs }?.key ?: break
+            entries.remove(victim)
+        }
+        entries[videoId] = Entry(url, nowMs() + ttlMs)
+    }
+
+    fun invalidate(videoId: String) {
+        entries.remove(videoId)
+    }
+}
+
 internal suspend fun openResolvedStream(
     videoId: String,
     resolve: suspend (String) -> AudioStream,
+    cache: StreamUrlCache? = null,
     openHttp: suspend (AudioStream) -> Long,
 ): Long {
     var lastForbidden: IOException? = null
     repeat(STREAM_OPEN_ATTEMPTS) {
-        val stream = try {
-            resolve(videoId)
-        } catch (error: SourceException) {
-            throw IOException(error.message, error)
+        val cachedUrl = cache?.get(videoId)
+        val stream = if (cachedUrl != null) {
+            AudioStream(cachedUrl, "")
+        } else {
+            try {
+                resolve(videoId)
+            } catch (error: SourceException) {
+                throw IOException(error.message, error)
+            }
         }
         try {
-            return openHttp(stream)
+            val length = openHttp(stream)
+            if (cachedUrl == null) cache?.put(videoId, stream.url)
+            return length
         } catch (error: HttpDataSource.InvalidResponseCodeException) {
             if (error.responseCode != 403) throw error
+            cache?.invalidate(videoId)
             lastForbidden = error
         }
     }

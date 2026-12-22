@@ -81,6 +81,51 @@ class ResolvingDataSourceTest {
     }
 
     @Test
+    fun `cache hit skips resolution`() {
+        val cache = StreamUrlCache(ttlMs = 60_000L, maxEntries = 4) { 0L }
+        cache.put("abc123", "https://example.com/cached")
+        var resolveCalls = 0
+        val opened = mutableListOf<String>()
+
+        val result = runBlocking {
+            openResolvedStream(
+                videoId = "abc123",
+                resolve = { resolveCalls++; AudioStream("https://example.com/fresh", "audio/webm") },
+                openHttp = { stream -> opened += stream.url; 7L },
+                cache = cache,
+            )
+        }
+
+        assertEquals(7L, result)
+        assertEquals(0, resolveCalls)
+        assertEquals(listOf("https://example.com/cached"), opened)
+    }
+
+    @Test
+    fun `forbidden cached url is invalidated and re-resolved`() {
+        val cache = StreamUrlCache(ttlMs = 60_000L, maxEntries = 4) { 0L }
+        cache.put("abc123", "https://example.com/stale")
+        var openCalls = 0
+
+        val result = runBlocking {
+            openResolvedStream(
+                videoId = "abc123",
+                resolve = { AudioStream("https://example.com/fresh", "audio/webm") },
+                openHttp = { stream ->
+                    openCalls++
+                    if (openCalls == 1) throw forbidden()
+                    assertEquals("https://example.com/fresh", stream.url)
+                    9L
+                },
+                cache = cache,
+            )
+        }
+
+        assertEquals(9L, result)
+        assertEquals("https://example.com/fresh", cache.get("abc123"))
+    }
+
+    @Test
     fun `non-forbidden http error is not retried`() {
         var resolveCalls = 0
         assertThrows(HttpDataSource.InvalidResponseCodeException::class.java) {
