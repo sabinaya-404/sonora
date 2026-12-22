@@ -184,7 +184,11 @@ class SonoraPlaybackService : MediaSessionService() {
         currentPlayer.shuffleModeEnabled = snapshot.shuffleModeEnabled
         currentPlayer.repeatMode = snapshot.repeatMode
         currentPlayer.setMediaItems(tracks.map { it.toQueueMediaItem() }, index, position)
-        currentPlayer.prepare()
+        // Skip prepare for remote tracks so launching the app makes no network
+        // calls until the user presses play (togglePlayback prepares then).
+        if (!tracks[index].id.startsWith("yt:")) {
+            currentPlayer.prepare()
+        }
     }
 
     private suspend fun saveSnapshot() {

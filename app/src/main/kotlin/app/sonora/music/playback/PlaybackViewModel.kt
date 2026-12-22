@@ -453,7 +453,14 @@ class PlaybackViewModel(
             _uiState.update { it.copy(errorMessage = "Playback is starting. Please try again.") }
             return
         }
-        if (controller.isPlaying) controller.pause() else controller.play()
+        if (controller.isPlaying) {
+            controller.pause()
+        } else {
+            if (controller.playbackState == Player.STATE_IDLE && controller.mediaItemCount > 0) {
+                controller.prepare()
+            }
+            controller.play()
+        }
     }
 
     fun next() {
