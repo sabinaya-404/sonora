@@ -240,38 +240,9 @@ internal fun FullPlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(top = 8.dp, bottom = 20.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .pointerInput(onClose) {
-                        detectVerticalDragGestures(
-                            onVerticalDrag = { change, dragAmount ->
-                                if (dragAmount > 0f || dragOffset > 0f) {
-                                    dragOffset = (dragOffset + dragAmount).coerceAtLeast(0f)
-                                    change.consume()
-                                }
-                            },
-                            onDragEnd = {
-                                if (dragOffset > 150.dp.toPx()) onClose() else dragOffset = 0f
-                            },
-                            onDragCancel = { dragOffset = 0f },
-                        )
-                    },
-            ) {
-                IconButton(onClick = onClose) {
-                    ChevronDownGlyph(
-                        color = Color.White,
-                        modifier = Modifier.semantics { contentDescription = "Close player" },
-                    )
-                }
-            }
-
             val artworkState = ArtworkState(track.id, track.artworkUri, artwork)
             AnimatedContent(
                 targetState = artworkState,
@@ -297,13 +268,53 @@ internal fun FullPlayerScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .height(96.dp)
+                            .height(artworkHeight * 0.55f)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)),
+                                    listOf(Color.Transparent, tint.copy(alpha = 0.92f)),
                                 ),
                             ),
                     )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(120.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent),
+                                ),
+                            ),
+                    )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+                    .pointerInput(onClose) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dragAmount ->
+                                if (dragAmount > 0f || dragOffset > 0f) {
+                                    dragOffset = (dragOffset + dragAmount).coerceAtLeast(0f)
+                                    change.consume()
+                                }
+                            },
+                            onDragEnd = {
+                                if (dragOffset > 150.dp.toPx()) onClose() else dragOffset = 0f
+                            },
+                            onDragCancel = { dragOffset = 0f },
+                        )
+                    },
+            ) {
+                IconButton(onClick = onClose) {
+                    ChevronDownGlyph(
+                        color = Color.White,
+                        modifier = Modifier.semantics { contentDescription = "Close player" },
+                    )
+                }
+            }
+
                 }
             }
             Spacer(Modifier.height(24.dp + artworkSpacer))
