@@ -78,6 +78,7 @@ data class PlaybackUiState(
     val isShuffleEnabled: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val durationMs: Long = 0L,
+    val audioInfo: String? = null,
     val artwork: Bitmap? = null,
     val volume: Float = 1f,
     val recents: List<Track> = emptyList(),
@@ -629,9 +630,14 @@ class PlaybackViewModel(
         _positionMs.value = controller.currentPosition.coerceAtLeast(0L)
         val track = controller.currentMediaItem?.toTrack(controller.duration)
         val trackId = track?.id
+        val audioInfo = trackId
+            ?.takeIf { candidate -> candidate.startsWith("yt:") }
+            ?.removePrefix("yt:")
+            ?.let { videoId -> ResolvingDataSource.streamUrlCache.getLabel(videoId) }
         _uiState.update {
             it.copy(
                 currentTrack = track,
+                audioInfo = audioInfo,
                 errorMessage = if (trackId != artworkTrackId) null else it.errorMessage,
                 isPlaying = controller.isPlaying,
                 isBuffering = controller.playbackState == Player.STATE_BUFFERING,

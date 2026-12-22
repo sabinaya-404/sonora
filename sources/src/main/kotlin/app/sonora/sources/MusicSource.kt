@@ -19,6 +19,7 @@ interface MusicSource {
 data class AudioStream(
     val url: String,
     val mimeType: String,
+    val infoLabel: String? = null,
 )
 
 class SourceException(

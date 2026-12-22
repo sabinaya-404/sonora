@@ -273,6 +273,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         isPlaying = uiState.isPlaying,
                         isBuffering = uiState.isBuffering,
                         errorMessage = uiState.errorMessage,
+                        audioInfo = uiState.audioInfo,
                         isShuffleEnabled = uiState.isShuffleEnabled,
                         repeatMode = uiState.repeatMode,
                         positionFlow = viewModel.positionMs,

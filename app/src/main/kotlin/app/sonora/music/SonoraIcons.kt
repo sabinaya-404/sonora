@@ -152,6 +152,48 @@ fun PreviousGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun LyricsGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        drawRoundRect(
+            color,
+            topLeft = Offset(size.width * 0.08f, size.height * 0.14f),
+            size = Size(size.width * 0.84f, size.height * 0.62f),
+            cornerRadius = CornerRadius(size.width * 0.22f),
+            style = Stroke(width = 1.8.dp.toPx()),
+        )
+        val tail = Path().apply {
+            moveTo(size.width * 0.3f, size.height * 0.72f)
+            lineTo(size.width * 0.22f, size.height * 0.94f)
+            lineTo(size.width * 0.48f, size.height * 0.72f)
+            close()
+        }
+        drawPath(tail, color)
+        drawCircle(color, radius = size.width * 0.055f, center = Offset(size.width * 0.36f, size.height * 0.45f))
+        drawCircle(color, radius = size.width * 0.055f, center = Offset(size.width * 0.58f, size.height * 0.45f))
+    }
+}
+
+@Composable
+fun AirPlayGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        drawRoundRect(
+            color,
+            topLeft = Offset(size.width * 0.08f, size.height * 0.12f),
+            size = Size(size.width * 0.84f, size.height * 0.58f),
+            cornerRadius = CornerRadius(size.width * 0.16f),
+            style = Stroke(width = 1.8.dp.toPx()),
+        )
+        val triangle = Path().apply {
+            moveTo(size.width * 0.5f, size.height * 0.42f)
+            lineTo(size.width * 0.66f, size.height * 0.62f)
+            lineTo(size.width * 0.34f, size.height * 0.62f)
+            close()
+        }
+        drawPath(triangle, color)
+    }
+}
+
+@Composable
 fun ShuffleGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)

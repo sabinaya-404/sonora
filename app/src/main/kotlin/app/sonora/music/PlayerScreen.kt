@@ -140,6 +140,7 @@ internal fun FullPlayerScreen(
     isPlaying: Boolean,
     isBuffering: Boolean,
     errorMessage: String? = null,
+    audioInfo: String? = null,
     isShuffleEnabled: Boolean,
     repeatMode: Int,
     positionFlow: kotlinx.coroutines.flow.StateFlow<Long>,
@@ -159,6 +160,14 @@ internal fun FullPlayerScreen(
 ) {
     val context = LocalContext.current
     var tint by remember(track.id) { mutableStateOf(Color(0xFF1C1C1E)) }
+    val accent = remember(tint) {
+        Color(
+            red = (tint.red * 2.4f).coerceAtMost(1f),
+            green = (tint.green * 2.4f).coerceAtMost(1f),
+            blue = (tint.blue * 2.4f).coerceAtMost(1f),
+            alpha = 1f,
+        )
+    }
     LaunchedEffect(track.id, artwork) {
         tint = Color(0xFF1C1C1E)
         val bitmap = try {
@@ -287,6 +296,17 @@ internal fun FullPlayerScreen(
             Spacer(Modifier.height(artworkSpacer))
 
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+            if (audioInfo != null) {
+                Text(
+                    text = audioInfo,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp),
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -311,6 +331,24 @@ internal fun FullPlayerScreen(
                     onAddToQueue = onAddToQueue,
                 )
             }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp)
+                    .clickable { }
+                    .semantics { contentDescription = "Lyrics" },
+            ) {
+                NoteGlyph(color = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+                Text(
+                    text = "Lyrics",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+                Spacer(Modifier.weight(1f))
+                ChevronRightGlyph(color = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+            }
             if (errorMessage != null) {
                 Text(
                     text = errorMessage,
@@ -327,15 +365,17 @@ internal fun FullPlayerScreen(
                 durationMs = durationMs,
                 onSeek = onSeek,
                 showRemaining = true,
-                trackColor = Color.White,
+                trackColor = accent,
                 labelColor = Color.White.copy(alpha = 0.7f),
             )
             Spacer(Modifier.height(8.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
             ) {
                 IconButton(onClick = onPrevious) {
                     PreviousGlyph(
@@ -345,7 +385,6 @@ internal fun FullPlayerScreen(
                             .semantics { contentDescription = "Previous" },
                     )
                 }
-                Spacer(Modifier.size(32.dp))
                 Box(
                     modifier = Modifier
                         .size(72.dp)
@@ -367,7 +406,6 @@ internal fun FullPlayerScreen(
                         PlayGlyph(color = Color.White, modifier = Modifier.size(56.dp))
                     }
                 }
-                Spacer(Modifier.size(32.dp))
                 IconButton(onClick = onNext) {
                     NextGlyph(
                         color = Color.White,
@@ -438,14 +476,55 @@ internal fun FullPlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                SpeakerGlyph(color = Color.White.copy(alpha = 0.7f))
+                SpeakerGlyph(color = accent.copy(alpha = 0.85f))
                 VolumeBar(
                     volume = volume,
                     onVolumeChange = onVolumeChange,
                     modifier = Modifier.weight(1f),
+                    progressColor = accent,
                 )
-                SpeakerGlyph(color = Color.White.copy(alpha = 0.7f))
+                SpeakerGlyph(color = accent.copy(alpha = 0.85f))
             }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                IconButton(onClick = {}) {
+                    LyricsGlyph(
+                        color = accent,
+                        modifier = Modifier
+                            .size(26.dp)
+                            .semantics { contentDescription = "Lyrics" },
+                    )
+                }
+                IconButton(onClick = {}) {
+                    AirPlayGlyph(
+                        color = accent,
+                        modifier = Modifier
+                            .size(26.dp)
+                            .semantics { contentDescription = "AirPlay" },
+                    )
+                }
+                IconButton(onClick = {}) {
+                    ListGlyph(
+                        color = accent,
+                        modifier = Modifier
+                            .size(26.dp)
+                            .semantics { contentDescription = "Queue" },
+                    )
+                }
+            }
+            Text(
+                text = "This phone",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+            )
             }
         }
     }
@@ -456,6 +535,7 @@ private fun VolumeBar(
     volume: Float,
     onVolumeChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    progressColor: Color = Color.White,
 ) {
     BoxWithConstraints(
         modifier = modifier
@@ -491,7 +571,7 @@ private fun VolumeBar(
                 .width(maxWidth * volume.coerceIn(0f, 1f))
                 .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(Color.White),
+                .background(progressColor),
         )
     }
 }

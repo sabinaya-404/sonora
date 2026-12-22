@@ -117,7 +117,21 @@ class YouTubeMusicSource : MusicSource {
             val best = (progressive.ifEmpty { candidates })
                 .maxByOrNull { stream -> stream.averageBitrate }
                 ?: throw SourceException(id, "No audio stream available for $videoId")
-            return AudioStream(url = best.content, mimeType = best.format?.mimeType ?: "audio/webm")
+            val codecName = best.codec?.substringBefore(".")?.uppercase()
+                ?.takeIf { name -> name.isNotBlank() && name != "UNKNOWN" }
+                ?: best.format?.mimeType?.substringAfter("/")?.uppercase()
+            val infoLabel = buildList {
+                codecName?.let { name -> add(name) }
+                best.itagItem?.sampleRate?.takeIf { rate -> rate > 0 }?.let { rate ->
+                    add(String.format(java.util.Locale.US, "%.1f kHz", rate / 1000f))
+                }
+                if (best.averageBitrate > 0) add("${best.averageBitrate} kbps")
+            }.joinToString(" · ").takeIf { label -> label.isNotBlank() }
+            return AudioStream(
+                url = best.content,
+                mimeType = best.format?.mimeType ?: "audio/webm",
+                infoLabel = infoLabel,
+            )
         } catch (error: ExtractionException) {
             throw SourceException(id, "Playback unavailable for $videoId: ${error.message}", error)
         } catch (error: IOException) {

@@ -95,25 +95,29 @@ internal class StreamUrlCache(
     private val maxEntries: Int = 128,
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
-    private data class Entry(val url: String, val expiresAtMs: Long)
+    private data class Entry(val url: String, val expiresAtMs: Long, val label: String? = null)
 
     private val entries = java.util.concurrent.ConcurrentHashMap<String, Entry>()
 
-    fun get(videoId: String): String? {
+    private fun liveEntry(videoId: String): Entry? {
         val entry = entries[videoId] ?: return null
         if (nowMs() >= entry.expiresAtMs) {
             entries.remove(videoId, entry)
             return null
         }
-        return entry.url
+        return entry
     }
 
-    fun put(videoId: String, url: String) {
+    fun get(videoId: String): String? = liveEntry(videoId)?.url
+
+    fun getLabel(videoId: String): String? = liveEntry(videoId)?.label
+
+    fun put(videoId: String, url: String, label: String? = null) {
         while (entries.size >= maxEntries) {
             val victim = entries.minByOrNull { (_, entry) -> entry.expiresAtMs }?.key ?: break
             entries.remove(victim)
         }
-        entries[videoId] = Entry(url, nowMs() + ttlMs)
+        entries[videoId] = Entry(url, nowMs() + ttlMs, label)
     }
 
     fun invalidate(videoId: String) {
@@ -131,7 +135,7 @@ internal suspend fun openResolvedStream(
     repeat(STREAM_OPEN_ATTEMPTS) {
         val cachedUrl = cache?.get(videoId)
         val stream = if (cachedUrl != null) {
-            AudioStream(cachedUrl, "")
+            AudioStream(cachedUrl, "", cache.getLabel(videoId))
         } else {
             try {
                 resolve(videoId)
@@ -141,7 +145,7 @@ internal suspend fun openResolvedStream(
         }
         try {
             val length = openHttp(stream)
-            if (cachedUrl == null) cache?.put(videoId, stream.url)
+            if (cachedUrl == null) cache?.put(videoId, stream.url, stream.infoLabel)
             return length
         } catch (error: HttpDataSource.InvalidResponseCodeException) {
             if (error.responseCode != 403) throw error
