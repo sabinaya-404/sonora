@@ -71,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -213,6 +214,7 @@ internal fun FullPlayerScreen(
             .offset { IntOffset(0, dragOffset.roundToInt()) },
     ) {
         val artworkSpacer = (maxHeight - 380.dp).coerceIn(0.dp, 340.dp)
+        val heroHeight = maxHeight * 0.52f
         val backdropState = ArtworkState(track.id, track.artworkUri, artwork)
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
@@ -224,24 +226,70 @@ internal fun FullPlayerScreen(
                 },
                 label = "backdrop",
             ) { state ->
+                // Blurred artwork underlay for the whole screen.
                 when {
                     state.uri != null && state.uri.startsWith("http") -> AsyncImage(
                         model = upscaleArtworkUrl(state.uri),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .blur(28.dp),
                     )
                     state.bitmap != null -> Image(
                         bitmap = state.bitmap.asImageBitmap(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .blur(28.dp),
                     )
                     state.uri != null -> AsyncImage(
                         model = state.uri,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .blur(28.dp),
+                    )
+                }
+                // Sharp artwork only in the top portion, fading into the blur below.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(heroHeight),
+                ) {
+                    when {
+                        state.uri != null && state.uri.startsWith("http") -> AsyncImage(
+                            model = upscaleArtworkUrl(state.uri),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        state.bitmap != null -> Image(
+                            bitmap = state.bitmap.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        state.uri != null -> AsyncImage(
+                            model = state.uri,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(heroHeight * 0.46f)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, tint.copy(alpha = 0.88f)),
+                                ),
+                            ),
                     )
                 }
             }
@@ -250,9 +298,9 @@ internal fun FullPlayerScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to tint.copy(alpha = 0.18f),
-                            0.45f to tint.copy(alpha = 0.45f),
-                            0.75f to tint.copy(alpha = 0.8f),
+                            0f to tint.copy(alpha = 0.12f),
+                            0.5f to tint.copy(alpha = 0.55f),
+                            0.78f to tint.copy(alpha = 0.85f),
                             1f to Color.Black,
                         ),
                     ),
