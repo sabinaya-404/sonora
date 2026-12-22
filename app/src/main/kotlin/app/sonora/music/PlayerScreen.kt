@@ -177,6 +177,14 @@ internal fun FullPlayerScreen(
             alpha = 1f,
         )
     }
+    val bottomTint = remember(accent) {
+        Color(
+            red = accent.red * 0.55f,
+            green = accent.green * 0.55f,
+            blue = accent.blue * 0.55f,
+            alpha = 1f,
+        )
+    }
     LaunchedEffect(track.id, artwork) {
         tint = Color(0xFF1C1C1E)
         val bitmap = try {
@@ -327,10 +335,9 @@ internal fun FullPlayerScreen(
                     .background(
                         Brush.verticalGradient(
                             0f to tint.copy(alpha = 0.1f),
-                            0.3f to tint.copy(alpha = 0.5f),
-                            0.5f to accent.copy(alpha = 0.75f),
-                            0.75f to accent.copy(alpha = 0.62f),
-                            1f to accent.copy(alpha = 0.5f),
+                            0.28f to tint.copy(alpha = 0.55f),
+                            0.45f to bottomTint,
+                            1f to bottomTint,
                         ),
                     ),
             )
