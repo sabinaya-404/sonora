@@ -2,10 +2,15 @@ package app.sonora.music.playback
 
 import android.app.Application
 import android.content.ComponentName
+import android.database.ContentObserver
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.sonora.music.media.AudioPermissions
 import app.sonora.music.media.LocalMusicRepository
 import app.sonora.music.media.MediaStoreArtworkResolver
 import app.sonora.music.media.MediaStoreAudioTrackSource
@@ -150,8 +155,30 @@ class PlaybackViewModel(
         }
     }
 
+    private var rescanJob: Job? = null
+
+    private val libraryObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            scheduleLibraryRescan()
+        }
+    }
+
+    private fun scheduleLibraryRescan() {
+        if (!AudioPermissions.hasAudioPermission(getApplication())) return
+        rescanJob?.cancel()
+        rescanJob = viewModelScope.launch {
+            delay(800L)
+            scan()
+        }
+    }
+
     init {
         connect()
+        getApplication<Application>().contentResolver.registerContentObserver(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            true,
+            libraryObserver,
+        )
         scope.launch {
             recentStore.recents.collect { tracks ->
                 _uiState.update { it.copy(recents = tracks) }
@@ -518,6 +545,8 @@ class PlaybackViewModel(
     }
 
     override fun onCleared() {
+        rescanJob?.cancel()
+        getApplication<Application>().contentResolver.unregisterContentObserver(libraryObserver)
         connectAttempt++
         connecting = false
         mediaController?.removeListener(playerListener)

@@ -95,7 +95,7 @@ import app.sonora.music.media.AudioPermissions
 import app.sonora.music.playback.PlaybackUiState
 import app.sonora.music.playback.PlaybackViewModel
 import androidx.core.graphics.drawable.toBitmap
-import coil.ImageLoader
+import coil.Coil
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
@@ -170,7 +170,7 @@ internal fun FullPlayerScreen(
                             .size(64)
                             .allowHardware(false)
                             .build()
-                        ImageLoader(context).execute(request).drawable?.toBitmap()
+                        Coil.imageLoader(context).execute(request).drawable?.toBitmap()
                     }
                 }
         } catch (error: CancellationException) {

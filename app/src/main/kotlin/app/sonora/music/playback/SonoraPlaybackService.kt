@@ -1,5 +1,6 @@
 package app.sonora.music.playback
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
@@ -16,6 +17,7 @@ import app.sonora.music.media.LocalMusicRepository
 import app.sonora.music.media.MediaStoreAudioTrackSource
 import app.sonora.model.PlaybackSnapshot
 import app.sonora.model.Track
+import app.sonora.music.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -113,6 +115,16 @@ class SonoraPlaybackService : MediaSessionService() {
 
         val session = MediaSession.Builder(this, exoPlayer).build()
         mediaSession = session
+        session.setSessionActivity(
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
 
         saveJob = scope.launch {
             while (isActive) {

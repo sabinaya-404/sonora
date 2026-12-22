@@ -25,12 +25,10 @@ fun Track.toQueueMediaItem(): MediaItem {
     val videoId = id.removePrefix("yt:")
     return MediaItem.Builder()
         .setMediaId(id)
-        .setUri("$YOUTUBE_STREAM_SCHEME://$videoId".toUri())
+        .setUri("${ResolvingDataSource.SCHEME}://$videoId".toUri())
         .setMediaMetadata(mediaMetadata())
         .build()
 }
-
-private const val YOUTUBE_STREAM_SCHEME = "ytstream"
 
 private fun Track.mediaMetadata(): MediaMetadata =
     MediaMetadata.Builder()

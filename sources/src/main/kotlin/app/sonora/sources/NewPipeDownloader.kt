@@ -18,7 +18,7 @@ class HttpDownloader : Downloader() {
     override fun execute(request: Request): Response {
         val url = request.url()
         val connection = URL(url).openConnection() as HttpURLConnection
-        try {
+        run {
             connection.requestMethod = request.httpMethod()
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS
@@ -59,8 +59,6 @@ class HttpDownloader : Downloader() {
                 body,
                 url,
             )
-        } finally {
-            connection.disconnect()
         }
     }
 
