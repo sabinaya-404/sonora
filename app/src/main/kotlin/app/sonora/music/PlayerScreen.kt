@@ -204,7 +204,7 @@ internal fun FullPlayerScreen(
         modifier = modifier
             .offset { IntOffset(0, dragOffset.roundToInt()) },
     ) {
-        val artworkHeight = maxWidth - 48.dp
+        val artworkHeight = maxWidth / 0.92f
         val artworkSpacer = (maxHeight - artworkHeight - 380.dp).coerceIn(0.dp, 56.dp)
         Box(modifier = Modifier.fillMaxSize()) {
             when {
@@ -242,13 +242,13 @@ internal fun FullPlayerScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
                 .padding(top = 8.dp, bottom = 20.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
                     .pointerInput(onClose) {
                         detectVerticalDragGestures(
                             onVerticalDrag = { change, dragAmount ->
@@ -270,20 +270,6 @@ internal fun FullPlayerScreen(
                         modifier = Modifier.semantics { contentDescription = "Close player" },
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    TrackOverflowMenu(
-                        track = track,
-                        onPlayNext = onPlayNext,
-                        onAddToQueue = onAddToQueue,
-                    )
-                }
             }
 
             val artworkState = ArtworkState(track.id, track.artworkUri, artwork)
@@ -296,30 +282,35 @@ internal fun FullPlayerScreen(
                 },
                 label = "artwork",
             ) { state ->
-                TrackArtwork(
-                    state.uri,
-                    state.bitmap,
-                    Modifier
+                Box(
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .padding(top = 8.dp),
-                    cornerRadiusDp = 10,
-                )
+                        .aspectRatio(0.92f),
+                ) {
+                    TrackArtwork(
+                        state.uri,
+                        state.bitmap,
+                        Modifier.fillMaxSize(),
+                        cornerRadiusDp = 0,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(96.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)),
+                                ),
+                            ),
+                    )
+                }
             }
             Spacer(Modifier.height(24.dp + artworkSpacer))
 
+            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TrackArtwork(
-                    track.artworkUri,
-                    artwork,
-                    Modifier.size(40.dp),
-                    cornerRadiusDp = 6,
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp),
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track.title,
                         style = MaterialTheme.typography.headlineMedium,
@@ -336,6 +327,11 @@ internal fun FullPlayerScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                TrackOverflowMenu(
+                    track = track,
+                    onPlayNext = onPlayNext,
+                    onAddToQueue = onAddToQueue,
+                )
             }
             if (errorMessage != null) {
                 Text(
@@ -471,6 +467,7 @@ internal fun FullPlayerScreen(
                     modifier = Modifier.weight(1f),
                 )
                 SpeakerGlyph(color = Color.White.copy(alpha = 0.7f))
+            }
             }
         }
     }
