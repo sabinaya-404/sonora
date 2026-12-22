@@ -72,8 +72,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -214,7 +218,6 @@ internal fun FullPlayerScreen(
             .offset { IntOffset(0, dragOffset.roundToInt()) },
     ) {
         val artworkSpacer = (maxHeight - 380.dp).coerceIn(0.dp, 340.dp)
-        val heroHeight = maxHeight * 0.52f
         val backdropState = ArtworkState(track.id, track.artworkUri, artwork)
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
@@ -253,12 +256,24 @@ internal fun FullPlayerScreen(
                             .blur(28.dp),
                     )
                 }
-                // Sharp artwork only in the top portion, fading into the blur below.
+                // Sharp artwork fading into the blurred underlay: the gradient
+                // mask erases the bottom of this layer, revealing the identical
+                // blurred image beneath, so there is no visible seam.
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(heroHeight),
+                        .fillMaxSize()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black),
+                                    startY = size.height * 0.3f,
+                                    endY = size.height * 0.62f,
+                                ),
+                                blendMode = BlendMode.DstOut,
+                            )
+                        },
                 ) {
                     when {
                         state.uri != null && state.uri.startsWith("http") -> AsyncImage(
@@ -280,17 +295,6 @@ internal fun FullPlayerScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(heroHeight * 0.46f)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, tint.copy(alpha = 0.88f)),
-                                ),
-                            ),
-                    )
                 }
             }
             Box(
