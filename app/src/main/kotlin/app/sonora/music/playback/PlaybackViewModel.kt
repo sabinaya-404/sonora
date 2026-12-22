@@ -144,7 +144,6 @@ class PlaybackViewModel(
                 _uiState.update {
                     it.copy(
                         errorMessage = "Playback failed. Please try another track.",
-                        searchErrorMessage = "Playback failed. Please try another track.",
                     )
                 }
             }
@@ -410,7 +409,6 @@ class PlaybackViewModel(
         playJob?.cancel()
         playJob = null
         _uiState.update { it.copy(errorMessage = null) }
-        viewModelScope.launch { recentStore.record(track) }
         controller.setMediaItems(tracks.map { it.toMediaItem() }, index, 0L)
         controller.prepare()
         controller.play()
@@ -431,7 +429,6 @@ class PlaybackViewModel(
         val index = queue.indexOfFirst { queued -> queued.id == track.id }.coerceAtLeast(0)
         Log.i("SonoraPlayback", "Play yt ${track.id} queue=${queue.size} index=$index")
         _uiState.update { it.copy(errorMessage = null, searchErrorMessage = null) }
-        viewModelScope.launch { recentStore.record(track) }
         controller.setMediaItems(queue.map { queued -> queued.toQueueMediaItem() }, index, 0L)
         controller.prepare()
         controller.play()

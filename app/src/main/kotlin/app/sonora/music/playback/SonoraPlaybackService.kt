@@ -41,6 +41,9 @@ class SonoraPlaybackService : MediaSessionService() {
     private lateinit var repository: LocalMusicRepository
     private lateinit var snapshotStore: PlaybackSnapshotStore
     private lateinit var snapshotWriter: SnapshotWriter
+    private lateinit var recentStore: RecentTracksStore
+    private val errorPolicy = ErrorSkipPolicy()
+    private var lastRecordedId: String? = null
 
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
@@ -50,7 +53,16 @@ class SonoraPlaybackService : MediaSessionService() {
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (!isPlaying) scope.launch { saveSnapshot() }
+            if (isPlaying) {
+                val currentPlayer = player ?: return
+                val track = currentPlayer.currentMediaItem?.toTrack(currentPlayer.duration)
+                if (track != null && track.id != lastRecordedId) {
+                    lastRecordedId = track.id
+                    scope.launch { recentStore.record(track) }
+                }
+                return
+            }
+            scope.launch { saveSnapshot() }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -58,8 +70,16 @@ class SonoraPlaybackService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) errorPolicy.onPlaybackStarted()
             if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
                 scope.launch { saveSnapshot() }
+            }
+        }
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            val currentPlayer = player ?: return
+            if (errorPolicy.onError() && currentPlayer.hasNextMediaItem()) {
+                currentPlayer.seekToNextMediaItem()
             }
         }
     }
@@ -74,6 +94,7 @@ class SonoraPlaybackService : MediaSessionService() {
             writeQueue = { snapshot -> snapshotStore.saveQueue(snapshot) },
             writePosition = { index, position -> snapshotStore.savePosition(index, position) },
         )
+        recentStore = RecentTracksStore(appContext)
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setWakeMode(C.WAKE_MODE_NETWORK)
