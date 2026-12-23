@@ -134,41 +134,18 @@ internal data class ArtworkBlend(
 )
 
 /**
- * Samples artwork pixels into a vibrant color (saturated pixels), the overall
- * average, and a shadow color (dark pixels). Falls back to the average for any
- * group with no matching pixels. Returns null for empty input.
+ * Maps quantised artwork swatches into the card's blend: the accent keeps its
+ * hue but is pushed into a legible band, the page colour is the sleeve's
+ * dominant note and the shadow is its bottom edge.
  */
-internal fun artworkBlendFromPixels(pixels: IntArray): ArtworkBlend? {
-    if (pixels.isEmpty()) return null
-    var rSum = 0L; var gSum = 0L; var bSum = 0L
-    var vR = 0L; var vG = 0L; var vB = 0L; var vCount = 0
-    var dR = 0L; var dG = 0L; var dB = 0L; var dCount = 0
-    for (pixel in pixels) {
-        val r = (pixel shr 16) and 0xFF
-        val g = (pixel shr 8) and 0xFF
-        val b = pixel and 0xFF
-        rSum += r; gSum += g; bSum += b
-        val max = maxOf(r, g, b)
-        val min = minOf(r, g, b)
-        if (max - min >= 45 && max >= 70) {
-            vR += r; vG += g; vB += b; vCount++
-        }
-        if (0.299 * r + 0.587 * g + 0.114 * b < 90.0 && max < 110) {
-            dR += r; dG += g; dB += b; dCount++
-        }
-    }
-    val count = pixels.size.toFloat()
-    fun avg(rs: Long, gs: Long, bs: Long, n: Float) = Color(
-        red = (rs / n) / 255f,
-        green = (gs / n) / 255f,
-        blue = (bs / n) / 255f,
-        alpha = 1f,
-    )
-    val average = avg(rSum, gSum, bSum, count)
-    val vibrant = if (vCount > 0) avg(vR, vG, vB, vCount.toFloat()) else average
-    val shadow = if (dCount > 0) avg(dR, dG, dB, dCount.toFloat()) else scaleColor(average, 0.4f)
-    return ArtworkBlend(vibrant = vibrant, average = average, shadow = shadow)
-}
+internal fun artworkBlendFromSeed(seed: ArtworkSeed): ArtworkBlend = ArtworkBlend(
+    vibrant = seed.vibrant.withHsl(
+        saturation = { adaptedArtworkSaturation(it, minimum = 0.55f, maximum = 1f) },
+        lightness = { it.coerceIn(0.55f, 0.8f) },
+    ),
+    average = seed.dominant,
+    shadow = seed.edge,
+)
 
 internal fun scaleColor(color: Color, factor: Float): Color = Color(
     red = (color.red * factor).coerceIn(0f, 1f),
@@ -241,10 +218,7 @@ private fun rememberArtworkBlend(artworkUri: String?): ArtworkBlend? {
                 } else {
                     bitmap
                 }
-                val small = Bitmap.createScaledBitmap(software, 32, 32, true)
-                val pixels = IntArray(32 * 32)
-                small.getPixels(pixels, 0, 32, 0, 0, 32, 32)
-                blend = artworkBlendFromPixels(pixels)
+                blend = artworkSeedOf(software)?.let(::artworkBlendFromSeed)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

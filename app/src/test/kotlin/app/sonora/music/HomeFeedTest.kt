@@ -74,28 +74,25 @@ class HomeFeedTest {
     }
 
     @Test
-    fun artworkBlendPicksVibrantAndShadowColorsFromPixels() {
-        fun argb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-        val pixels = intArrayOf(
-            argb(255, 0, 0), argb(200, 50, 0), // saturated reds
-            argb(10, 10, 12), argb(20, 20, 20), // dark pixels
+    fun artworkBlendMapsSeedToCardColors() {
+        val seed = ArtworkSeed(
+            dominant = Color(0xFF204060),
+            vibrant = Color(0xFFCC3300),
+            edge = Color(0xFF101010),
         )
 
-        val blend = artworkBlendFromPixels(pixels)
+        val blend = artworkBlendFromSeed(seed)
 
-        assertNotNull(blend)
-        blend!!
-        assertTrue("vibrant should be reddish, was $blend", blend.vibrant.red > blend.vibrant.green + 0.3f)
-        assertTrue(blend.shadow.red < 0.2f && blend.shadow.green < 0.2f)
+        assertEquals(seed.dominant, blend.average)
+        assertEquals(seed.edge, blend.shadow)
+        assertTrue("accent should stay legible", luminance(blend.vibrant) >= 0.4f)
     }
 
     @Test
-    fun artworkBlendReturnsNullForEmptyPixelsAndFallsBackToAverage() {
-        assertNull(artworkBlendFromPixels(intArrayOf()))
-        val gray = (0xFF shl 24) or (128 shl 16) or (128 shl 8) or 128
-        val blend = artworkBlendFromPixels(intArrayOf(gray))!!
-        assertEquals(blend.average, blend.vibrant)
-        assertTrue(abs(blend.shadow.red - blend.average.red * 0.4f) < 0.001f)
+    fun adaptedSaturationKeepsNeutralArtworkNeutral() {
+        assertEquals(0.05f, adaptedArtworkSaturation(0.05f, minimum = 0.4f, maximum = 0.8f), 0.0001f)
+        assertEquals(0.4f, adaptedArtworkSaturation(0.2f, minimum = 0.4f, maximum = 0.8f), 0.0001f)
+        assertEquals(0.8f, adaptedArtworkSaturation(0.95f, minimum = 0.4f, maximum = 0.8f), 0.0001f)
     }
 
     @Test

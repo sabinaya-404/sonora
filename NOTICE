@@ -38,4 +38,6 @@ respective licenses apply to those components:
   Copyright BitChord contributors.
   Licensed under the GNU General Public License, version 3.0.
   Adapted code: the artwork mesh backdrop (ArtworkMesh.kt), from
-  sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/ArtworkMeshBackdrop.kt.
+  sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/ArtworkMeshBackdrop.kt;
+  the artwork seed colours and saturation adaptation (ArtworkPalette.kt), from
+  sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/theme/ArtworkPalette.kt.
