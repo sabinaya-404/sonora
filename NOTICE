@@ -42,4 +42,6 @@ respective licenses apply to those components:
   the artwork seed colours and saturation adaptation (ArtworkPalette.kt), from
   sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/theme/ArtworkPalette.kt;
   the smootherstep edge fade (FadingEdges.kt), from
-  sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/graphics/FadingEdges.kt and FadeCurve.kt.
+  sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/graphics/FadingEdges.kt and FadeCurve.kt;
+  the vector icon family (SonoraVectorIcons.kt), from
+  sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/icons/BitChordIcons.kt.
