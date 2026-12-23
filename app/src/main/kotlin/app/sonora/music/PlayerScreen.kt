@@ -574,20 +574,28 @@ internal fun FullPlayerScreen(
                             color = Color.White,
                             modifier = Modifier.size(36.dp),
                         )
-                    } else if (isPlaying) {
-                        Icon(
-                            imageVector = SonoraVectorIcons.Pause,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(52.dp),
-                        )
                     } else {
-                        Icon(
-                            imageVector = SonoraVectorIcons.Play,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(52.dp),
-                        )
+                        AnimatedContent(
+                            targetState = isPlaying,
+                            transitionSpec = {
+                                (androidx.compose.animation.scaleIn(initialScale = 0.75f) +
+                                    fadeIn(animationSpec = tween(durationMillis = 180))) togetherWith
+                                    (androidx.compose.animation.scaleOut(targetScale = 0.75f) +
+                                        fadeOut(animationSpec = tween(durationMillis = 140)))
+                            },
+                            label = "playPause",
+                        ) { playing ->
+                            Icon(
+                                imageVector = if (playing) {
+                                    SonoraVectorIcons.Pause
+                                } else {
+                                    SonoraVectorIcons.Play
+                                },
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(52.dp),
+                            )
+                        }
                     }
                 }
                 IconButton(onClick = onNext) {
