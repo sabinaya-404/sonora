@@ -104,30 +104,50 @@ fun RadioGlyph(color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun LibraryBagGlyph(color: Color, cutout: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
+        // Geometry measured from the reference icon: a square bag with two
+        // short lines above it (48% and 70% of the bag width) and a beamed
+        // note knocked out of the bag. All note/lines are bag-relative.
+        val bagLeft = size.width * 0.13f
+        val bagTop = size.height * 0.27f
+        val bagW = size.width * 0.74f
+        val bagH = size.height * 0.71f
+        fun bx(fraction: Float) = bagLeft + fraction * bagW
+        fun by(fraction: Float) = bagTop + fraction * bagH
+
         drawRoundRect(
             color = color,
-            topLeft = Offset(w * 0.19f, h * 0.29f),
-            size = Size(w * 0.62f, h * 0.61f),
-            cornerRadius = CornerRadius(w * 0.17f, w * 0.17f),
+            topLeft = Offset(bagLeft, bagTop),
+            size = Size(bagW, bagH),
+            cornerRadius = CornerRadius(bagW * 0.16f, bagW * 0.16f),
         )
-        val lineStroke = 1.5.dp.toPx()
-        drawLine(color, Offset(w * 0.37f, h * 0.11f), Offset(w * 0.63f, h * 0.11f), strokeWidth = lineStroke, cap = StrokeCap.Round)
-        drawLine(color, Offset(w * 0.31f, h * 0.2f), Offset(w * 0.69f, h * 0.2f), strokeWidth = lineStroke, cap = StrokeCap.Round)
-        // Note knocked out of the bag.
+        // Two thick bars above the bag, close to it and to each other.
+        val lineHeight = bagH * 0.1f
+        val lineCorner = CornerRadius(lineHeight / 2f, lineHeight / 2f)
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(bx(0.28f), by(-0.32f)),
+            size = Size(bagW * (0.72f - 0.28f), lineHeight),
+            cornerRadius = lineCorner,
+        )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(bx(0.16f), by(-0.17f)),
+            size = Size(bagW * (0.84f - 0.16f), lineHeight),
+            cornerRadius = lineCorner,
+        )
+        // Note knocked out of the bag: thick beam, two stems, two large heads.
         val beam = Path().apply {
-            moveTo(w * 0.39f, h * 0.5f)
-            lineTo(w * 0.63f, h * 0.43f)
-            lineTo(w * 0.63f, h * 0.53f)
-            lineTo(w * 0.39f, h * 0.6f)
+            moveTo(bx(0.36f), by(0.27f))
+            lineTo(bx(0.72f), by(0.19f))
+            lineTo(bx(0.72f), by(0.34f))
+            lineTo(bx(0.36f), by(0.42f))
             close()
         }
         drawPath(beam, cutout)
-        drawRoundRect(cutout, Offset(w * 0.565f, h * 0.43f), Size(w * 0.065f, h * 0.29f), CornerRadius(w * 0.03f, w * 0.03f))
-        drawRoundRect(cutout, Offset(w * 0.39f, h * 0.5f), Size(w * 0.065f, h * 0.27f), CornerRadius(w * 0.03f, w * 0.03f))
-        drawOval(cutout, topLeft = Offset(w * 0.315f, h * 0.7f), size = Size(w * 0.185f, h * 0.135f))
-        drawOval(cutout, topLeft = Offset(w * 0.5f, h * 0.63f), size = Size(w * 0.185f, h * 0.135f))
+        drawRoundRect(cutout, Offset(bx(0.64f), by(0.19f)), Size(bagW * 0.09f, bagH * 0.47f), CornerRadius(bagW * 0.03f, bagW * 0.03f))
+        drawRoundRect(cutout, Offset(bx(0.36f), by(0.27f)), Size(bagW * 0.09f, bagH * 0.41f), CornerRadius(bagW * 0.03f, bagW * 0.03f))
+        drawOval(cutout, topLeft = Offset(bx(0.17f), by(0.58f)), size = Size(bagW * 0.27f, bagH * 0.24f))
+        drawOval(cutout, topLeft = Offset(bx(0.46f), by(0.5f)), size = Size(bagW * 0.29f, bagH * 0.26f))
     }
 }
 
