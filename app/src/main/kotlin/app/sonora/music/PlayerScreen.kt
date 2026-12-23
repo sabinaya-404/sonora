@@ -208,7 +208,7 @@ internal fun FullPlayerScreen(
         // tint is the average color darkened for backgrounds; normalize it back
         // up so artwork-derived accents stay visible on dark artwork too.
         val brightest = maxOf(tint.red, tint.green, tint.blue)
-        val factor = if (brightest > 0.01f) (0.78f / brightest).coerceAtMost(6f) else 1f
+        val factor = if (brightest > 0.01f) (0.9f / brightest).coerceAtMost(6f) else 1f
         Color(
             red = (tint.red * factor).coerceAtMost(1f),
             green = (tint.green * factor).coerceAtMost(1f),
