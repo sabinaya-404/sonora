@@ -204,6 +204,7 @@ internal fun FullPlayerScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val mesh = rememberArtworkMesh(track.artworkUri, artwork)
     var tint by remember(track.id) { mutableStateOf(Color(0xFF1C1C1E)) }
     val accent = remember(tint) {
         // tint is the average color darkened for backgrounds; normalize it back
@@ -275,6 +276,7 @@ internal fun FullPlayerScreen(
         modifier = modifier
             .offset { IntOffset(0, dragOffset.roundToInt()) },
     ) {
+        val artworkSeam = maxWidth
         val artworkSpacer = (maxHeight - 380.dp).coerceIn(0.dp, 340.dp)
         val lyricsAreaHeight = if (showLyrics) artworkSpacer.coerceAtLeast(240.dp) else artworkSpacer
         val backdropState = ArtworkState(track.id, track.artworkUri, artwork)
@@ -288,60 +290,15 @@ internal fun FullPlayerScreen(
                 },
                 label = "backdrop",
             ) { state ->
-                // Seamless wash: the artwork blurred across the whole screen so
-                // its own colors carry down behind every control.
-                Box(modifier = Modifier.fillMaxSize()) {
-                when {
-                    state.uri != null && state.uri.startsWith("http") -> AsyncImage(
-                        model = upscaleArtworkUrl(state.uri),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = 1.3f
-                                scaleY = 1.3f
-                            }
-                            .blur(48.dp),
-                    )
-                    state.bitmap != null -> Image(
-                        bitmap = state.bitmap.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = 1.3f
-                                scaleY = 1.3f
-                            }
-                            .blur(48.dp),
-                    )
-                    state.uri != null -> AsyncImage(
-                        model = state.uri,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = 1.3f
-                                scaleY = 1.3f
-                            }
-                            .blur(48.dp),
-                    )
-                }
-                // Gentle scrim so white content stays readable on bright artwork.
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.28f),
-                                0.45f to Color.Black.copy(alpha = 0.12f),
-                                1f to Color.Black.copy(alpha = 0.5f),
-                            ),
-                        ),
+                // Seamless wash: a mesh of the artwork's own colours, anchored
+                // at the artwork's bottom edge, so the colour under the sleeve
+                // is the colour the sleeve ended on.
+                ArtworkMeshBackdrop(
+                    mesh = mesh,
+                    seam = { artworkSeam },
+                    modifier = Modifier.fillMaxSize(),
+                    fallback = tint,
                 )
-                }
                 // Sharp artwork fading into the blurred underlay: the gradient
                 // mask erases the bottom of this layer, revealing the identical
                 // blurred image beneath, so there is no visible seam.

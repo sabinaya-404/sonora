@@ -34,3 +34,8 @@ respective licenses apply to those components:
 - Kotlinx Serialization and Coroutines
   Copyright JetBrains s.r.o.
   Licensed under the Apache License, Version 2.0.
+- BitChord (https://github.com/kushagrasinghx/BitChord)
+  Copyright BitChord contributors.
+  Licensed under the GNU General Public License, version 3.0.
+  Adapted code: the artwork mesh backdrop (ArtworkMesh.kt), from
+  sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/ArtworkMeshBackdrop.kt.
