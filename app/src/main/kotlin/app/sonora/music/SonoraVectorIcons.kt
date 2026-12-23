@@ -62,21 +62,21 @@ object SonoraVectorIcons {
                 stroke = stroke, strokeLineWidth = 2f,
                 strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(6f, 3.5f)
-                lineTo(18f, 3.5f)
-                quadTo(21f, 3.5f, 21f, 6.5f)
-                lineTo(21f, 15f)
-                quadTo(21f, 18f, 18f, 18f)
-                lineTo(10f, 18f)
-                lineTo(6f, 21f)
-                lineTo(6f, 18f)
-                quadTo(3f, 18f, 3f, 15f)
-                lineTo(3f, 6.5f)
-                quadTo(3f, 3.5f, 6f, 3.5f)
+                moveTo(8f, 3.5f)
+                quadTo(3.5f, 3.5f, 3.5f, 8f)
+                lineTo(3.5f, 13f)
+                quadTo(3.5f, 17.5f, 8f, 17.5f)
+                lineTo(7.2f, 20.8f)
+                lineTo(12f, 17.5f)
+                lineTo(16f, 17.5f)
+                quadTo(20.5f, 17.5f, 20.5f, 13f)
+                lineTo(20.5f, 8f)
+                quadTo(20.5f, 3.5f, 16f, 3.5f)
                 close()
             }
             path(fill = stroke) {
-                for (x in listOf(7.6f, 12.8f)) {
+                // Two comma-shaped quote marks.
+                for (x in listOf(7.8f, 12.8f)) {
                     moveTo(x, 8f)
                     lineTo(x + 3f, 8f)
                     lineTo(x + 3f, 11.1f)
