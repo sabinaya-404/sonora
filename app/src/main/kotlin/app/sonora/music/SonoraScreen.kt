@@ -102,9 +102,13 @@ import coil.compose.AsyncImage
 
 private const val TAB_HOME = 0
 
-private const val TAB_LIBRARY = 1
+private const val TAB_NEW = 1
 
-private const val TAB_SEARCH = 2
+private const val TAB_RADIO = 2
+
+private const val TAB_LIBRARY = 3
+
+private const val TAB_SEARCH = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -146,6 +150,8 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
 
     val currentTrack = uiState.currentTrack
     val homeListState = rememberLazyListState()
+    val newListState = rememberLazyListState()
+    val radioListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
 
@@ -153,7 +159,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
         val tabContentPadding = PaddingValues(
             top = innerPadding.calculateTopPadding(),
             bottom = innerPadding.calculateBottomPadding() +
-                if (currentTrack != null) 152.dp else 80.dp,
+                if (currentTrack != null) 160.dp else 88.dp,
         )
         Box(modifier = Modifier.fillMaxSize()) {
             if (!showFullPlayer) {
@@ -172,6 +178,22 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     onPlayTrack = { track -> viewModel.playTrack(track) },
                     onProfileClick = { selectedTab = TAB_LIBRARY },
                     listState = homeListState,
+                    contentPadding = tabContentPadding,
+                )
+            } else if (tab == TAB_NEW) {
+                NewTab(
+                    uiState = uiState,
+                    onRetryHome = viewModel::refreshHomeFeed,
+                    onPlayTrack = { track -> viewModel.playTrack(track) },
+                    listState = newListState,
+                    contentPadding = tabContentPadding,
+                )
+            } else if (tab == TAB_RADIO) {
+                RadioTab(
+                    uiState = uiState,
+                    onRetryHome = viewModel::refreshHomeFeed,
+                    onPlayTrack = { track, queue -> viewModel.playTrack(track, queue) },
+                    listState = radioListState,
                     contentPadding = tabContentPadding,
                 )
             } else if (tab == TAB_SEARCH) {
@@ -427,6 +449,18 @@ private fun BottomBar(
                 onClick = { onSelect(TAB_HOME) },
                 modifier = Modifier.weight(1f),
             ) { color, _ -> FilledHomeGlyph(color, Modifier.size(26.dp)) }
+            TabBarItem(
+                selected = selectedTab == TAB_NEW,
+                label = "New",
+                onClick = { onSelect(TAB_NEW) },
+                modifier = Modifier.weight(1f),
+            ) { color, _ -> GridGlyph(color, Modifier.size(26.dp)) }
+            TabBarItem(
+                selected = selectedTab == TAB_RADIO,
+                label = "Radio",
+                onClick = { onSelect(TAB_RADIO) },
+                modifier = Modifier.weight(1f),
+            ) { color, _ -> RadioGlyph(color, Modifier.size(26.dp)) }
             TabBarItem(
                 selected = selectedTab == TAB_LIBRARY,
                 label = "Library",
