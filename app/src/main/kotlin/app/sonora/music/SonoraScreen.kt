@@ -391,6 +391,7 @@ private fun BottomBar(
     onNext: () -> Unit,
     onSelect: (Int) -> Unit,
 ) {
+    val navbar = navbarColors()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -411,10 +412,10 @@ private fun BottomBar(
             track?.let { playing ->
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    color = navbar.bar.copy(alpha = if (navbar.isDark) 0.92f else 0.88f),
                     border = BorderStroke(
                         0.5.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        navbar.border,
                     ),
                     shadowElevation = 8.dp,
                     modifier = Modifier.fillMaxWidth(),
@@ -430,13 +431,12 @@ private fun BottomBar(
                 }
             }
         }
-        val navbar = navbarColors()
         Surface(
             shape = CircleShape,
             color = navbar.bar.copy(alpha = 0.92f),
             border = BorderStroke(
                 0.5.dp,
-                Color.White.copy(alpha = 0.18f),
+                navbar.border,
             ),
             shadowElevation = 8.dp,
             modifier = Modifier.fillMaxWidth(),
@@ -450,7 +450,7 @@ private fun BottomBar(
             ) { color, _ -> FilledHomeGlyph(color, Modifier.size(26.dp)) }
             TabBarItem(
                 selected = selectedTab == TAB_NEW,
-                label = "New",
+                label = if (navbar.isDark) "Explore" else "New",
                 onClick = { onSelect(TAB_NEW) },
                 modifier = Modifier.weight(1f),
             ) { color, _ -> GridGlyph(color, Modifier.size(26.dp)) }
@@ -479,27 +479,44 @@ private fun BottomBar(
 
 private data class NavbarColors(
     val bar: Color,
+    val border: Color,
     val selectedPill: Color,
+    val selectedPillBrush: Brush,
     val selectedForeground: Color,
     val unselectedForeground: Color,
+    val isDark: Boolean,
 )
 
-/** Floating glass tab bar colors from the reference: navy glass, deep-navy selected pill, red selected content. */
+/**
+ * Floating glass tab bar colors per theme.
+ * Dark (default): black glass bar, light gradient selected pill, white selected
+ * content, gray unselected. Light: the earlier navy-glass design with red selected content.
+ */
 @Composable
 private fun navbarColors(): NavbarColors =
     if (app.sonora.designsystem.LocalSonoraDarkTheme.current) {
         NavbarColors(
-            bar = Color(0xFF2B3A63),
-            selectedPill = Color(0xFF15245C),
-            selectedForeground = Color(0xFFFA2D48),
-            unselectedForeground = Color.White,
+            bar = Color(0xFF0B0B0D),
+            border = Color.White.copy(alpha = 0.18f),
+            selectedPill = Color(0xFF636368),
+            selectedPillBrush = Brush.horizontalGradient(
+                listOf(Color(0xFF9E9EA4), Color(0xFF5C5C62), Color(0xFF333338)),
+            ),
+            selectedForeground = Color.White,
+            unselectedForeground = Color(0xFFA6A6AB),
+            isDark = true,
         )
     } else {
         NavbarColors(
             bar = MaterialTheme.colorScheme.surface,
+            border = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             selectedPill = Color(0xFF15245C),
+            selectedPillBrush = Brush.horizontalGradient(
+                listOf(Color(0xFF15245C), Color(0xFF15245C)),
+            ),
             selectedForeground = Color(0xFFFA2D48),
             unselectedForeground = MaterialTheme.colorScheme.onSurface,
+            isDark = false,
         )
     }
 
@@ -528,7 +545,7 @@ private fun TabBarItem(
                 scaleY = scale
             }
             .clip(CircleShape)
-            .background(if (selected) navbar.selectedPill else Color.Transparent)
+            .then(if (selected) Modifier.background(navbar.selectedPillBrush, CircleShape) else Modifier)
             .selectable(
                 selected = selected,
                 interactionSource = interactionSource,
