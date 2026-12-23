@@ -608,48 +608,64 @@ private fun MiniPlayerRow(
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TrackArtwork(track.artworkUri, artwork, Modifier.size(44.dp))
+            TrackArtwork(track.artworkUri, artwork, Modifier.size(46.dp), cornerRadiusDp = 8)
             Column(modifier = Modifier.padding(horizontal = 10.dp)) {
                 Text(
                     text = track.title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = miniPlayerTitleColor(),
                 )
                 Text(
                     text = track.artist,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = miniPlayerArtistColor(),
                 )
             }
-        }
-        IconButton(onClick = onNext) {
-            NextGlyph(
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .size(26.dp)
-                    .semantics { contentDescription = "Next track" },
-            )
         }
         IconButton(onClick = onToggle) {
             if (isPlaying) {
                 PauseGlyph(
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = miniPlayerIconColor(),
                     modifier = Modifier
                         .size(28.dp)
                         .semantics { contentDescription = "Pause" },
                 )
             } else {
                 PlayGlyph(
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = miniPlayerIconColor(),
                     modifier = Modifier
                         .size(28.dp)
                         .semantics { contentDescription = "Play" },
                 )
             }
         }
+        IconButton(onClick = onNext) {
+            NextGlyph(
+                color = miniPlayerIconColor(),
+                modifier = Modifier
+                    .size(26.dp)
+                    .semantics { contentDescription = "Next track" },
+            )
+        }
     }
 }
+
+@Composable
+private fun miniPlayerTitleColor(): Color =
+    if (app.sonora.designsystem.LocalSonoraDarkTheme.current) Color.White else MaterialTheme.colorScheme.onSurface
+
+@Composable
+private fun miniPlayerArtistColor(): Color =
+    if (app.sonora.designsystem.LocalSonoraDarkTheme.current) {
+        Color.White.copy(alpha = 0.62f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+@Composable
+private fun miniPlayerIconColor(): Color =
+    if (app.sonora.designsystem.LocalSonoraDarkTheme.current) Color.White else MaterialTheme.colorScheme.onSurface
