@@ -248,13 +248,15 @@ object SonoraVectorIcons {
             name = "sn_pause", defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {
+            // Proportions measured from the reference: two narrow bars, tall,
+            // with a gap just over half a bar wide.
             path(
                 stroke = stroke,
-                strokeLineWidth = 4.4f,
+                strokeLineWidth = 3.6f,
                 strokeLineCap = StrokeCap.Round,
             ) {
-                moveTo(8.5f, 5.6f); lineTo(8.5f, 18.4f)
-                moveTo(15.5f, 5.6f); lineTo(15.5f, 18.4f)
+                moveTo(9.15f, 5.6f); lineTo(9.15f, 18.4f)
+                moveTo(14.85f, 5.6f); lineTo(14.85f, 18.4f)
             }
         }.build()
     }
@@ -268,18 +270,23 @@ object SonoraVectorIcons {
             name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {
+            // Measured from the reference: the triangles are only about half
+            // the pause bars' height, joined by a round pen so no corner is sharp.
             path(
                 fill = stroke,
                 stroke = stroke,
-                strokeLineWidth = 1.2f,
+                strokeLineWidth = 1f,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
+                val top = 8.6f
+                val middle = 12f
+                val bottom = 15.4f
                 if (previous) {
-                    moveTo(18.5f, 5f); lineTo(12.5f, 12f); lineTo(18.5f, 19f); close()
-                    moveTo(11.5f, 5f); lineTo(5.5f, 12f); lineTo(11.5f, 19f); close()
+                    moveTo(18.1f, top); lineTo(11.7f, middle); lineTo(18.1f, bottom); close()
+                    moveTo(12.3f, top); lineTo(5.9f, middle); lineTo(12.3f, bottom); close()
                 } else {
-                    moveTo(5.5f, 5f); lineTo(11.5f, 12f); lineTo(5.5f, 19f); close()
-                    moveTo(12.5f, 5f); lineTo(18.5f, 12f); lineTo(12.5f, 19f); close()
+                    moveTo(5.9f, top); lineTo(12.3f, middle); lineTo(5.9f, bottom); close()
+                    moveTo(11.7f, top); lineTo(18.1f, middle); lineTo(11.7f, bottom); close()
                 }
             }
         }.build()
