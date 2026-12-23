@@ -446,10 +446,10 @@ internal fun FullPlayerScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track.title,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 29.sp,
-                        letterSpacing = (-0.4).sp,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 26.sp,
+                        letterSpacing = (-0.3).sp,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -458,7 +458,7 @@ internal fun FullPlayerScreen(
                         text = track.artist,
                         fontSize = 16.sp,
                         lineHeight = 21.sp,
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = Color.White.copy(alpha = 0.65f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -497,6 +497,13 @@ internal fun FullPlayerScreen(
                 )
             }
             if (!showLyrics) {
+                val positionMs by positionFlow.collectAsStateWithLifecycle()
+                val activeLyric = remember(lyricsLines, positionMs) {
+                    lyricsLines
+                        .getOrNull(activeLyricIndex(lyricsLines, positionMs))
+                        ?.text
+                        ?.takeIf { it.isNotBlank() }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -505,26 +512,20 @@ internal fun FullPlayerScreen(
                         .clickable { showLyrics = !showLyrics }
                         .semantics { contentDescription = "Lyrics" },
                 ) {
-                    Icon(
-                        imageVector = SonoraVectorIcons.MusicNote,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(17.dp),
-                    )
                     Text(
-                        text = lyricsLines.firstOrNull { it.text.isNotBlank() }?.text ?: "Lyrics",
+                        text = activeLyric
+                            ?: lyricsLines.firstOrNull { it.text.isNotBlank() }?.text
+                            ?: "Lyrics",
                         fontSize = 15.sp,
                         color = Color.White.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 10.dp),
+                        modifier = Modifier.weight(1f),
                     )
                     Icon(
                         imageVector = SonoraVectorIcons.ChevronRight,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.7f),
+                        tint = Color.White.copy(alpha = 0.6f),
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -648,7 +649,7 @@ internal fun FullPlayerScreen(
                     Icon(
                         imageVector = SonoraVectorIcons.LyricsQuote,
                         contentDescription = "Lyrics",
-                        tint = Color.White.copy(alpha = if (showLyrics) 1f else 0.85f),
+                        tint = Color.White.copy(alpha = if (showLyrics) 0.85f else 0.55f),
                         modifier = Modifier.size(26.dp),
                     )
                 }
@@ -661,7 +662,7 @@ internal fun FullPlayerScreen(
                     Icon(
                         imageVector = SonoraVectorIcons.AirPlay,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.85f),
+                        tint = Color.White.copy(alpha = 0.55f),
                         modifier = Modifier.size(26.dp),
                     )
                 }
@@ -669,7 +670,7 @@ internal fun FullPlayerScreen(
                     Icon(
                         imageVector = SonoraVectorIcons.Queue,
                         contentDescription = "Queue",
-                        tint = Color.White.copy(alpha = 0.85f),
+                        tint = Color.White.copy(alpha = 0.55f),
                         modifier = Modifier.size(26.dp),
                     )
                 }

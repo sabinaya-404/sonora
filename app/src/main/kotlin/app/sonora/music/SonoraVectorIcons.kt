@@ -33,10 +33,12 @@ object SonoraVectorIcons {
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {
             path(stroke = stroke, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
-                for (y in listOf(6f, 12f, 18f)) {
-                    moveTo(8f, y)
-                    lineTo(21f, y)
-                }
+                moveTo(8f, 6f)
+                lineTo(21f, 6f)
+                moveTo(8f, 12f)
+                lineTo(21f, 12f)
+                moveTo(8f, 18f)
+                lineTo(13f, 18f)
             }
             path(fill = stroke) {
                 for (y in listOf(6f, 12f, 18f)) {
@@ -45,6 +47,14 @@ object SonoraVectorIcons {
                     arcToRelative(1.25f, 1.25f, 0f, true, true, 2.5f, 0f)
                     close()
                 }
+            }
+            // Infinity mark after the last line, as in the reference queue glyph.
+            path(stroke = stroke, strokeLineWidth = 1.6f, strokeLineCap = StrokeCap.Round) {
+                moveTo(16.4f, 18.6f)
+                curveTo(15.2f, 20.2f, 14.2f, 19.4f, 15f, 18f)
+                curveTo(15.8f, 16.6f, 16.8f, 17.4f, 17.8f, 18f)
+                curveTo(18.8f, 18.6f, 19.8f, 19.4f, 20.6f, 18f)
+                curveTo(21.4f, 16.6f, 20.4f, 15.8f, 19.2f, 17.4f)
             }
         }.build()
     }
