@@ -1,425 +1,629 @@
 package app.sonora.music
 
-import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.unit.sp
 import app.sonora.model.Track
-import app.sonora.music.playback.HomeSectionLayout
-import app.sonora.music.media.AudioPermissions
 import app.sonora.music.playback.PlaybackUiState
-import app.sonora.music.playback.PlaybackViewModel
-import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 
+private val HOME_MOOD_TITLES = setOf("Energize", "Feel good", "Relax", "Workout")
 
-private val MOODS = listOf(
-    "Sleep" to "sleep music",
-    "Relax" to "relaxing music",
-    "Sad" to "sad songs",
-    "Romance" to "romantic songs",
-    "Energize" to "workout music",
-    "Focus" to "focus music",
-    "Happy" to "feel good music",
+private const val LISTENED_TO_PREFIX = "Because you listened to "
+
+internal data class HomeFeedSection(
+    val title: String,
+    val tracks: List<Track>,
+    val description: String? = null,
 )
+
+internal data class HomeFeed(
+    val topPicks: List<Track>,
+    val sections: List<HomeFeedSection>,
+)
+
+/**
+ * Turns the real home feed and listening history into the Listen Now sections:
+ * two editorial picks from actual tracks, then Recently Played, Made for You and
+ * the remaining feed sections (artist picks as "More Like <artist>").
+ */
+internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
+    val homeSections = state.homeSections.filter { section -> section.tracks.isNotEmpty() }
+    val homeTracks = homeSections.flatMap { section -> section.tracks }.distinctBy { track -> track.id }
+    val recents = state.recents.distinctBy { track -> track.id }
+    val fallbackPicks = state.favorites + state.tracks
+    val topPicks = (homeTracks + recents + fallbackPicks)
+        .distinctBy { track -> track.id }
+        .take(2)
+
+    val madeForYouSource = homeSections.firstOrNull { section -> section.title in HOME_MOOD_TITLES }
+        ?: homeSections.firstOrNull()
+
+    val sections = buildList {
+        val recentTracks = recents.take(12)
+        if (recentTracks.isNotEmpty()) {
+            add(HomeFeedSection(title = "Recently Played", tracks = recentTracks))
+        }
+        if (madeForYouSource != null) {
+            add(
+                HomeFeedSection(
+                    title = "Made for You",
+                    tracks = madeForYouSource.tracks.distinctBy { track -> track.id }.take(12),
+                    description = "A little of what you love. A little of what's next.",
+                ),
+            )
+        }
+        homeSections
+            .filter { section -> section.title != madeForYouSource?.title }
+            .sortedBy { section -> if (section.title.startsWith(LISTENED_TO_PREFIX)) 0 else 1 }
+            .forEach { section ->
+                val title = if (section.title.startsWith(LISTENED_TO_PREFIX)) {
+                    "More Like " + section.title.removePrefix(LISTENED_TO_PREFIX)
+                } else {
+                    section.title
+                }
+                add(HomeFeedSection(title = title, tracks = section.tracks.distinctBy { track -> track.id }.take(12)))
+            }
+    }
+    return HomeFeed(topPicks = topPicks, sections = sections)
+}
+
+@Immutable
+private data class HomePalette(
+    val background: Color,
+    val foreground: Color,
+    val card: Color,
+    val secondary: Color,
+    val muted: Color,
+    val primary: Color,
+)
+
+@Composable
+private fun homePalette(): HomePalette = if (isSystemInDarkTheme()) {
+    HomePalette(
+        background = Color(0xFF040404),
+        foreground = Color(0xFFF8F8F8),
+        card = Color(0xFF17181B),
+        secondary = Color(0xFF1C1E21),
+        muted = Color(0xFF848689),
+        primary = Color(0xFFFF3561),
+    )
+} else {
+    HomePalette(
+        background = Color(0xFFFFFFFF),
+        foreground = Color(0xFF0B0B0B),
+        card = Color(0xFFF2F2F2),
+        secondary = Color(0xFFE9EBEE),
+        muted = Color(0xFF707274),
+        primary = Color(0xFFF81F55),
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeTab(
     uiState: PlaybackUiState,
     onRetryHome: () -> Unit,
-    onPlayNext: (Track) -> Unit,
-    onAddToQueue: (Track) -> Unit,
-    onMoodClick: (String) -> Unit,
     onPlayTrack: (Track) -> Unit,
+    onProfileClick: () -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
+    val palette = homePalette()
+    val feed = remember(uiState.homeSections, uiState.recents, uiState.favorites, uiState.tracks) {
+        buildHomeFeed(uiState)
+    }
+
     PullToRefreshBox(
         isRefreshing = uiState.isLoadingHome,
         onRefresh = onRetryHome,
         modifier = Modifier
             .fillMaxSize()
+            .background(palette.background)
             .padding(contentPadding),
     ) {
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        item {
-            Text(
-                text = "Home",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = feedItemEnter().padding(top = 8.dp, bottom = 12.dp),
-            )
-        }
-
-        item {
-            LazyRow(
-                modifier = feedItemEnter(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(end = 8.dp),
-            ) {
-                items(MOODS, key = { mood -> mood.first }) { (label, query) ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onMoodClick(query) },
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        if (uiState.errorMessage != null) {
-            item {
-                Text(
-                    text = uiState.errorMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-            }
-        }
-
-        val topPicks = (uiState.homeSections.firstOrNull()?.tracks ?: emptyList())
-            .take(3)
-        if (topPicks.isNotEmpty()) {
-            item {
-                Text(
-                    text = "Top Picks for You",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = feedItemEnter().padding(top = 12.dp, bottom = 8.dp),
-                )
-            }
-            item {
-                LazyRow(
-                    modifier = feedItemEnter(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(end = 8.dp),
-                ) {
-                    items(topPicks, key = { track -> "pick-${track.id}" }) { track ->
-                        TopPickCard(
-                            track = track,
-                            eyebrow = "Made for You",
-                            onClick = { onPlayTrack(track) },
-                        )
-                    }
-                }
-            }
-        }
-
-        val homeRecents = uiState.recents.filter { track -> track.id.startsWith("yt:") }
-        if (homeRecents.isNotEmpty()) {
-            item {
-                Text(
-                    text = "Recents",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = feedItemEnter().padding(top = 20.dp, bottom = 8.dp),
-                )
-            }
-            items(
-                homeRecents.take(6).chunked(2),
-                key = { pair -> pair.first().id },
-            ) { pair ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            item(key = "header") {
                 Box(modifier = feedItemEnter()) {
-                    HomePairRow(tracks = pair, onPlayTrack = onPlayTrack)
+                    HomeHeader(palette = palette, onProfileClick = onProfileClick)
                 }
             }
-        }
 
-        when {
-            uiState.isLoadingHome && uiState.homeSections.isEmpty() -> {
-                item {
+            if (feed.topPicks.isNotEmpty()) {
+                item(key = "top-picks") {
                     Box(modifier = feedItemEnter()) {
-                        LoadingHomeCards()
-                    }
-                }
-            }
-            uiState.homeSections.isEmpty() && uiState.homeErrorMessage != null -> {
-                item {
-                    ErrorRow(message = uiState.homeErrorMessage, onRetry = onRetryHome)
-                }
-            }
-            else -> {
-                uiState.homeSections.forEach { section ->
-                    item {
-                        Text(
-                            text = section.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = feedItemEnter().padding(top = 20.dp, bottom = 8.dp),
+                        TopPicksRow(
+                            tracks = feed.topPicks,
+                            palette = palette,
+                            onPlayTrack = onPlayTrack,
                         )
                     }
-                    when (section.layout) {
-                        HomeSectionLayout.CARDS -> {
-                            item {
-                                LazyRow(
-                                    modifier = feedItemEnter(),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    contentPadding = PaddingValues(end = 8.dp),
-                                ) {
-                                    items(section.tracks, key = { track -> track.id }) { track ->
-                                        HomeTrackCard(track = track, onPlayTrack = onPlayTrack)
-                                    }
-                                }
-                            }
-                        }
-                        HomeSectionLayout.ROWS -> {
-                            items(
-                                section.tracks.chunked(2),
-                                key = { pair -> pair.first().id },
-                            ) { pair ->
-                                Box(modifier = feedItemEnter()) {
-                                    HomePairRow(tracks = pair, onPlayTrack = onPlayTrack)
-                                }
-                            }
-                        }
-                    }
                 }
-                if (uiState.homeErrorMessage != null) {
-                    item {
+            }
+
+            uiState.errorMessage?.let { message ->
+                item(key = "library-error") {
+                    Text(
+                        text = message,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                }
+            }
+
+            itemsIndexed(
+                items = feed.sections,
+                key = { index, section -> "section-$index-${section.title}" },
+            ) { _, section ->
+                Box(modifier = feedItemEnter()) {
+                    HomeMusicSection(
+                        section = section,
+                        palette = palette,
+                        onPlayTrack = onPlayTrack,
+                    )
+                }
+            }
+
+            if (uiState.isLoadingHome && uiState.homeSections.isEmpty()) {
+                item(key = "loading") {
+                    HomeFeedSkeleton(
+                        showTopPicksSkeleton = feed.topPicks.isEmpty(),
+                        palette = palette,
+                    )
+                }
+            }
+
+            if (!uiState.isLoadingHome && uiState.homeErrorMessage != null) {
+                item(key = "home-error") {
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         ErrorRow(message = uiState.homeErrorMessage, onRetry = onRetryHome)
                     }
                 }
             }
         }
     }
-    }
 }
 
 @Composable
-private fun HomeTrackCard(
-    track: Track,
-    onPlayTrack: (Track) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .width(160.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onPlayTrack(track) },
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TrackArtwork(
-            track.artworkUri,
-            null,
-            Modifier
-                .width(160.dp)
-                .aspectRatio(1f),
-            cornerRadiusDp = 12,
-        )
-        Text(
-            text = track.title,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 2.dp),
-        )
-        Text(
-            text = listOfNotNull(track.artist, track.album)
-                .joinToString(" • "),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 2.dp),
-        )
-    }
-}
-
-@Composable
-private fun TopPickCard(
-    track: Track,
-    eyebrow: String,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .width(200.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
-    ) {
-        Box {
-            TrackArtwork(
-                track.artworkUri,
-                null,
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f),
-                cornerRadiusDp = 0,
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                MaterialTheme.colorScheme.surfaceVariant,
-                            ),
-                        ),
-                    ),
-            )
-        }
-        Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 14.dp)) {
-            Text(
-                text = eyebrow,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = track.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomePairRow(
-    tracks: List<Track>,
-    onPlayTrack: (Track) -> Unit,
+private fun HomeHeader(
+    palette: HomePalette,
+    onProfileClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 18.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        tracks.forEach { track ->
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onPlayTrack(track) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TrackArtwork(track.artworkUri, null, Modifier.size(52.dp))
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 10.dp),
-                ) {
-                    Text(
-                        text = track.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
+        Text(
+            text = "Listen Now",
+            fontSize = 34.sp,
+            fontWeight = FontWeight(750),
+            lineHeight = 39.sp,
+            letterSpacing = (-1.15).sp,
+            color = palette.foreground,
+        )
+        Box(
+            modifier = Modifier
+                .size(31.dp)
+                .clip(CircleShape)
+                .background(palette.secondary)
+                .clickable(onClick = onProfileClick)
+                .semantics { contentDescription = "Profile" },
+            contentAlignment = Alignment.Center,
+        ) {
+            PersonGlyph(color = palette.primary, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun TopPicksRow(
+    tracks: List<Track>,
+    palette: HomePalette,
+    onPlayTrack: (Track) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "Top Picks for You",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 28.sp,
+            letterSpacing = (-0.45).sp,
+            color = palette.foreground,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            itemsIndexed(
+                items = tracks,
+                key = { _, track -> "pick-${track.id}" },
+            ) { index, track ->
+                if (index == 0) {
+                    EditorialTrackCard(
+                        track = track,
+                        eyebrow = if (!track.album.isNullOrBlank()) "FEATURED ALBUM" else "FEATURED TRACK",
+                        caption = track.album?.takeIf { album -> album.isNotBlank() } ?: "Play now",
+                        showBottom = true,
+                        palette = palette,
+                        onClick = { onPlayTrack(track) },
                     )
-                    Text(
-                        text = listOfNotNull(track.artist, track.album)
-                            .joinToString(" • "),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                } else {
+                    EditorialTrackCard(
+                        track = track,
+                        eyebrow = "MADE FOR YOU",
+                        caption = null,
+                        showBottom = false,
+                        palette = palette,
+                        onClick = { onPlayTrack(track) },
                     )
                 }
             }
         }
-        if (tracks.size == 1) {
-            Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun EditorialTrackCard(
+    track: Track,
+    eyebrow: String,
+    caption: String?,
+    showBottom: Boolean,
+    palette: HomePalette,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(312.dp)
+            .height(398.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(palette.card)
+            .clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(111.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 12.dp),
+        ) {
+            Text(
+                text = eyebrow,
+                fontSize = 10.sp,
+                fontWeight = FontWeight(650),
+                lineHeight = 11.sp,
+                letterSpacing = 0.6.sp,
+                color = palette.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = track.title,
+                fontSize = 22.sp,
+                fontWeight = FontWeight(650),
+                lineHeight = 33.sp,
+                letterSpacing = (-0.5).sp,
+                color = palette.foreground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 13.dp),
+            )
+            Text(
+                text = track.artist,
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                color = palette.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 1.dp),
+            )
         }
+        TrackArtwork(
+            artworkUri = track.artworkUri,
+            artworkBitmap = null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(236.dp),
+            cornerRadiusDp = 0,
+            imageAlignment = BiasAlignment(horizontalBias = 0f, verticalBias = -0.26f),
+        )
+        if (showBottom) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 13.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = caption.orEmpty(),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    letterSpacing = (-0.15).sp,
+                    color = palette.foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(27.dp)
+                        .clip(CircleShape)
+                        .background(palette.secondary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CardPlayGlyph(color = palette.foreground, modifier = Modifier.size(15.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeMusicSection(
+    section: HomeFeedSection,
+    palette: HomePalette,
+    onPlayTrack: (Track) -> Unit,
+) {
+    val rowState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 27.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = if (section.description != null) 8.dp else 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = section.title,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 28.sp,
+                letterSpacing = (-0.45).sp,
+                color = palette.foreground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .size(width = 28.dp, height = 30.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable {
+                        scope.launch {
+                            val current = rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                            val next = current + 1
+                            if (next in section.tracks.indices) {
+                                rowState.animateScrollToItem(next)
+                            }
+                        }
+                    }
+                    .semantics { contentDescription = "See more ${section.title}" },
+                contentAlignment = Alignment.Center,
+            ) {
+                ChevronRightGlyph(color = palette.muted, modifier = Modifier.size(22.dp))
+            }
+        }
+        if (section.description != null) {
+            Text(
+                text = section.description,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = palette.muted,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            )
+        }
+        LazyRow(
+            state = rowState,
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            itemsIndexed(
+                items = section.tracks,
+                key = { _, track -> track.id },
+            ) { _, track ->
+                AlbumCard(
+                    track = track,
+                    palette = palette,
+                    onClick = { onPlayTrack(track) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumCard(
+    track: Track,
+    palette: HomePalette,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(155.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .clickable(onClick = onClick),
+    ) {
+        TrackArtwork(
+            artworkUri = track.artworkUri,
+            artworkBitmap = null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            cornerRadiusDp = 7,
+        )
+        Text(
+            text = track.title,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Normal,
+            lineHeight = 19.sp,
+            color = palette.foreground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 7.dp),
+        )
+        Text(
+            text = track.artist,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = palette.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun HomeFeedSkeleton(
+    showTopPicksSkeleton: Boolean,
+    palette: HomePalette,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (showTopPicksSkeleton) {
+            Text(
+                text = "Top Picks for You",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 28.sp,
+                letterSpacing = (-0.45).sp,
+                color = palette.foreground,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            )
+            LazyRow(
+                userScrollEnabled = false,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                itemsIndexed(List(2) { it }) { _, _ ->
+                    ShimmerBox(
+                        modifier = Modifier
+                            .width(312.dp)
+                            .height(398.dp),
+                        cornerRadius = 10,
+                    )
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .padding(top = 27.dp)
+                .fillMaxWidth(),
+        ) {
+            ShimmerBox(
+                modifier = Modifier
+                    .padding(start = 20.dp)
+                    .width(140.dp)
+                    .height(22.dp),
+                cornerRadius = 5,
+            )
+            Spacer(Modifier.height(12.dp))
+            LazyRow(
+                userScrollEnabled = false,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                itemsIndexed(List(4) { it }) { _, _ ->
+                    Column(modifier = Modifier.width(155.dp)) {
+                        ShimmerBox(modifier = Modifier.size(155.dp), cornerRadius = 7)
+                        Spacer(Modifier.height(7.dp))
+                        ShimmerBox(
+                            modifier = Modifier
+                                .width(110.dp)
+                                .height(14.dp),
+                            cornerRadius = 4,
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        ShimmerBox(
+                            modifier = Modifier
+                                .width(80.dp)
+                                .height(12.dp),
+                            cornerRadius = 4,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardPlayGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val path = Path().apply {
+            moveTo(size.width * 0.2f, size.height * 0.12f)
+            lineTo(size.width * 0.9f, size.height * 0.5f)
+            lineTo(size.width * 0.2f, size.height * 0.88f)
+            close()
+        }
+        drawPath(path, color)
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(
+                width = 1.4.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
+        )
     }
 }

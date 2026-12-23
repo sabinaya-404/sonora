@@ -98,6 +98,7 @@ internal fun TrackArtwork(
     artworkBitmap: Bitmap?,
     modifier: Modifier,
     cornerRadiusDp: Int = 6,
+    imageAlignment: Alignment = Alignment.Center,
 ) {
     Box(
         modifier = modifier
@@ -111,6 +112,7 @@ internal fun TrackArtwork(
                     bitmap = artworkBitmap.asImageBitmap(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alignment = imageAlignment,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -125,6 +127,7 @@ internal fun TrackArtwork(
                     },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alignment = imageAlignment,
                     onError = { useOriginal = true },
                     modifier = Modifier.fillMaxSize(),
                 )

@@ -168,14 +168,8 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 HomeTab(
                     uiState = uiState,
                     onRetryHome = viewModel::refreshHomeFeed,
-                    onPlayNext = viewModel::playNext,
-                    onAddToQueue = viewModel::addToQueue,
-                    onMoodClick = { moodQuery ->
-                        searchQuery = moodQuery
-                        selectedTab = TAB_SEARCH
-                        viewModel.searchYouTube(moodQuery)
-                    },
                     onPlayTrack = { track -> viewModel.playTrack(track) },
+                    onProfileClick = { selectedTab = TAB_LIBRARY },
                     listState = homeListState,
                     contentPadding = tabContentPadding,
                 )
