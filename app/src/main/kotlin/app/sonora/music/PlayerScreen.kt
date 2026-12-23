@@ -56,6 +56,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -385,9 +386,11 @@ internal fun FullPlayerScreen(
                     },
             ) {
                 IconButton(onClick = onClose) {
-                    ChevronDownGlyph(
-                        color = Color.White,
-                        modifier = Modifier.semantics { contentDescription = "Close player" },
+                    Icon(
+                        imageVector = SonoraVectorIcons.ChevronDown,
+                        contentDescription = "Close player",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -451,18 +454,19 @@ internal fun FullPlayerScreen(
                     )
                 }
                 IconButton(onClick = onToggleFavorite) {
-                    StarGlyph(
-                        color = if (isFavorite) accent else Color.White.copy(alpha = 0.75f),
-                        modifier = Modifier
-                            .size(24.dp)
-                            .semantics {
-                                contentDescription = if (isFavorite) {
-                                    "Remove from favorites"
-                                } else {
-                                    "Add to favorites"
-                                }
-                            },
-                        filled = isFavorite,
+                    Icon(
+                        imageVector = if (isFavorite) {
+                            SonoraVectorIcons.StarFilled
+                        } else {
+                            SonoraVectorIcons.Star
+                        },
+                        contentDescription = if (isFavorite) {
+                            "Remove from favorites"
+                        } else {
+                            "Add to favorites"
+                        },
+                        tint = Color.White.copy(alpha = if (isFavorite) 1f else 0.75f),
+                        modifier = Modifier.size(25.dp),
                     )
                 }
                 TrackOverflowMenu(
@@ -491,9 +495,11 @@ internal fun FullPlayerScreen(
                         .clickable { showLyrics = !showLyrics }
                         .semantics { contentDescription = "Lyrics" },
                 ) {
-                    NoteGlyph(
-                        color = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(16.dp),
+                    Icon(
+                        imageVector = SonoraVectorIcons.MusicNote,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(17.dp),
                     )
                     Text(
                         text = lyricsLines.firstOrNull { it.text.isNotBlank() }?.text ?: "Lyrics",
@@ -505,7 +511,12 @@ internal fun FullPlayerScreen(
                             .weight(1f)
                             .padding(start = 10.dp),
                     )
-                    ChevronRightGlyph(color = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = SonoraVectorIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
             if (errorMessage != null) {
@@ -537,11 +548,11 @@ internal fun FullPlayerScreen(
                     .padding(horizontal = 12.dp),
             ) {
                 IconButton(onClick = onPrevious) {
-                    PreviousGlyph(
-                        color = Color.White,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .semantics { contentDescription = "Previous" },
+                    Icon(
+                        imageVector = SonoraVectorIcons.SkipPrevious,
+                        contentDescription = "Previous",
+                        tint = Color.White,
+                        modifier = Modifier.size(42.dp),
                     )
                 }
                 Box(
@@ -560,17 +571,27 @@ internal fun FullPlayerScreen(
                             modifier = Modifier.size(36.dp),
                         )
                     } else if (isPlaying) {
-                        PauseGlyph(color = Color.White, modifier = Modifier.size(56.dp))
+                        Icon(
+                            imageVector = SonoraVectorIcons.Pause,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(52.dp),
+                        )
                     } else {
-                        PlayGlyph(color = Color.White, modifier = Modifier.size(56.dp))
+                        Icon(
+                            imageVector = SonoraVectorIcons.Play,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(52.dp),
+                        )
                     }
                 }
                 IconButton(onClick = onNext) {
-                    NextGlyph(
-                        color = Color.White,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .semantics { contentDescription = "Next" },
+                    Icon(
+                        imageVector = SonoraVectorIcons.SkipNext,
+                        contentDescription = "Next",
+                        tint = Color.White,
+                        modifier = Modifier.size(42.dp),
                     )
                 }
             }
@@ -580,14 +601,24 @@ internal fun FullPlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                SpeakerGlyph(color = accent.copy(alpha = 0.85f), waves = 1)
+                Icon(
+                    imageVector = SonoraVectorIcons.SpeakerQuiet,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(20.dp),
+                )
                 VolumeBar(
                     volume = volume,
                     onVolumeChange = onVolumeChange,
                     modifier = Modifier.weight(1f),
                     progressColor = accent,
                 )
-                SpeakerGlyph(color = accent.copy(alpha = 0.85f), waves = 2)
+                Icon(
+                    imageVector = SonoraVectorIcons.SpeakerLoud,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(20.dp),
+                )
             }
             Spacer(Modifier.height(16.dp))
             Row(
@@ -596,11 +627,11 @@ internal fun FullPlayerScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 IconButton(onClick = { showLyrics = !showLyrics }) {
-                    LyricsGlyph(
-                        color = Color.White.copy(alpha = if (showLyrics) 1f else 0.85f),
-                        modifier = Modifier
-                            .size(26.dp)
-                            .semantics { contentDescription = "Lyrics" },
+                    Icon(
+                        imageVector = SonoraVectorIcons.LyricsQuote,
+                        contentDescription = "Lyrics",
+                        tint = Color.White.copy(alpha = if (showLyrics) 1f else 0.85f),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
                 Box(
@@ -609,17 +640,19 @@ internal fun FullPlayerScreen(
                         .semantics { contentDescription = "Audio output: This phone" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    AirPlayGlyph(
-                        color = Color.White.copy(alpha = 0.85f),
+                    Icon(
+                        imageVector = SonoraVectorIcons.AirPlay,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(26.dp),
                     )
                 }
                 IconButton(onClick = { showQueue = true }) {
-                    QueueGlyph(
-                        color = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier
-                            .size(26.dp)
-                            .semantics { contentDescription = "Queue" },
+                    Icon(
+                        imageVector = SonoraVectorIcons.Queue,
+                        contentDescription = "Queue",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
             }
