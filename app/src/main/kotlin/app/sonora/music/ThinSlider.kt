@@ -46,8 +46,8 @@ internal fun ThinSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onValueChangeFinished: (() -> Unit)? = null,
-    idleHeight: Dp = 5.dp,
-    activeHeight: Dp = 9.dp,
+    idleHeight: Dp = 7.dp,
+    activeHeight: Dp = 12.dp,
     activeColor: Color = Color.White,
     inactiveColor: Color = Color.White.copy(alpha = 0.28f),
 ) {
