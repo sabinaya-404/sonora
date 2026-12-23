@@ -622,14 +622,14 @@ internal fun FullPlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                SpeakerGlyph(color = accent.copy(alpha = 0.85f))
+                SpeakerGlyph(color = accent.copy(alpha = 0.85f), waves = 1)
                 VolumeBar(
                     volume = volume,
                     onVolumeChange = onVolumeChange,
                     modifier = Modifier.weight(1f),
                     progressColor = accent,
                 )
-                SpeakerGlyph(color = accent.copy(alpha = 0.85f))
+                SpeakerGlyph(color = accent.copy(alpha = 0.85f), waves = 2)
             }
             Spacer(Modifier.height(16.dp))
             Row(
@@ -657,7 +657,7 @@ internal fun FullPlayerScreen(
                     )
                 }
                 IconButton(onClick = { showQueue = true }) {
-                    ListGlyph(
+                    QueueGlyph(
                         color = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier
                             .size(26.dp)

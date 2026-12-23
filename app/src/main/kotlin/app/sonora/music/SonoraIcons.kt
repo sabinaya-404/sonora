@@ -269,25 +269,40 @@ fun PreviousGlyph(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/** Speech bubble with a bottom-left tail and two quote marks, as in the player tools row. */
 @Composable
 fun LyricsGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
-        drawRoundRect(
-            color,
-            topLeft = Offset(size.width * 0.08f, size.height * 0.14f),
-            size = Size(size.width * 0.84f, size.height * 0.62f),
-            cornerRadius = CornerRadius(size.width * 0.22f),
-            style = Stroke(width = 1.8.dp.toPx()),
+        val stroke = Stroke(
+            width = 1.8.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
         )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(size.width * 0.08f, size.height * 0.12f),
+            size = Size(size.width * 0.84f, size.height * 0.6f),
+            cornerRadius = CornerRadius(size.width * 0.2f),
+            style = stroke,
+        )
+        // Tail at the bottom left.
         val tail = Path().apply {
-            moveTo(size.width * 0.3f, size.height * 0.72f)
-            lineTo(size.width * 0.22f, size.height * 0.94f)
-            lineTo(size.width * 0.48f, size.height * 0.72f)
+            moveTo(size.width * 0.3f, size.height * 0.7f)
+            lineTo(size.width * 0.2f, size.height * 0.92f)
+            lineTo(size.width * 0.5f, size.height * 0.72f)
             close()
         }
         drawPath(tail, color)
-        drawCircle(color, radius = size.width * 0.055f, center = Offset(size.width * 0.36f, size.height * 0.45f))
-        drawCircle(color, radius = size.width * 0.055f, center = Offset(size.width * 0.58f, size.height * 0.45f))
+        // Two quote marks inside.
+        for (x in listOf(0.36f, 0.58f)) {
+            drawLine(
+                color = color,
+                start = Offset(size.width * x, size.height * 0.3f),
+                end = Offset(size.width * (x - 0.05f), size.height * 0.46f),
+                strokeWidth = 2.2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
     }
 }
 
@@ -354,23 +369,44 @@ fun DownloadGlyph(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/** Audio output: broadcast arcs around a dot with an AirPlay triangle below. */
 @Composable
 fun AirPlayGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
-        drawRoundRect(
-            color,
-            topLeft = Offset(size.width * 0.08f, size.height * 0.12f),
-            size = Size(size.width * 0.84f, size.height * 0.58f),
-            cornerRadius = CornerRadius(size.width * 0.16f),
-            style = Stroke(width = 1.8.dp.toPx()),
-        )
+        val stroke = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round)
+        val center = Offset(size.width * 0.5f, size.height * 0.4f)
+        drawCircle(color, radius = size.width * 0.05f, center = center)
+        for (fraction in listOf(0.3f, 0.52f)) {
+            val radius = size.width * fraction * 0.5f
+            val topLeft = Offset(center.x - radius, center.y - radius)
+            val arcSize = Size(radius * 2f, radius * 2f)
+            drawArc(color, 130f, 100f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+            drawArc(color, -50f, 100f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        }
+        // AirPlay triangle pointing down-out.
         val triangle = Path().apply {
-            moveTo(size.width * 0.5f, size.height * 0.42f)
-            lineTo(size.width * 0.66f, size.height * 0.62f)
-            lineTo(size.width * 0.34f, size.height * 0.62f)
+            moveTo(size.width * 0.5f, size.height * 0.62f)
+            lineTo(size.width * 0.68f, size.height * 0.88f)
+            lineTo(size.width * 0.32f, size.height * 0.88f)
             close()
         }
-        drawPath(triangle, color)
+        drawPath(triangle, color, style = Stroke(width = 1.7.dp.toPx(), join = StrokeJoin.Round))
+    }
+}
+
+/** Queue: stacked lines with an infinity mark, as in the player tools row. */
+@Composable
+fun QueueGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val stroke = 1.8.dp.toPx()
+        drawLine(color, Offset(size.width * 0.1f, size.height * 0.22f), Offset(size.width * 0.9f, size.height * 0.22f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.1f, size.height * 0.46f), Offset(size.width * 0.9f, size.height * 0.46f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.1f, size.height * 0.7f), Offset(size.width * 0.48f, size.height * 0.7f), strokeWidth = stroke, cap = StrokeCap.Round)
+        // Infinity: two small loops side by side.
+        val radius = size.width * 0.085f
+        val centerY = size.height * 0.72f
+        drawCircle(color, radius = radius, center = Offset(size.width * 0.63f, centerY), style = Stroke(width = stroke))
+        drawCircle(color, radius = radius, center = Offset(size.width * 0.81f, centerY), style = Stroke(width = stroke))
     }
 }
 
@@ -409,7 +445,11 @@ fun StarGlyph(color: Color, modifier: Modifier = Modifier, filled: Boolean = tru
         if (filled) {
             drawPath(path, color)
         } else {
-            drawPath(path, color, style = Stroke(width = 1.6.dp.toPx()))
+            drawPath(
+                path,
+                color,
+                style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round),
+            )
         }
     }
 }
@@ -482,17 +522,18 @@ fun RepeatGlyph(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/** Speaker with [waves] sound arcs (1 for the low-volume side, 2 for the high side). */
 @Composable
-fun SpeakerGlyph(color: Color, modifier: Modifier = Modifier) {
+fun SpeakerGlyph(color: Color, modifier: Modifier = Modifier, waves: Int = 2) {
     Canvas(modifier.size(20.dp)) {
         val stroke = 1.8.dp.toPx()
         val body = Path().apply {
-            moveTo(size.width * 0.1f, size.height * 0.38f)
-            lineTo(size.width * 0.28f, size.height * 0.38f)
-            lineTo(size.width * 0.46f, size.height * 0.2f)
-            lineTo(size.width * 0.46f, size.height * 0.8f)
-            lineTo(size.width * 0.28f, size.height * 0.62f)
-            lineTo(size.width * 0.1f, size.height * 0.62f)
+            moveTo(size.width * 0.08f, size.height * 0.36f)
+            lineTo(size.width * 0.26f, size.height * 0.36f)
+            lineTo(size.width * 0.42f, size.height * 0.18f)
+            lineTo(size.width * 0.42f, size.height * 0.82f)
+            lineTo(size.width * 0.26f, size.height * 0.64f)
+            lineTo(size.width * 0.08f, size.height * 0.64f)
             close()
         }
         drawPath(body, color)
@@ -501,19 +542,21 @@ fun SpeakerGlyph(color: Color, modifier: Modifier = Modifier) {
             startAngle = -45f,
             sweepAngle = 90f,
             useCenter = false,
-            topLeft = Offset(size.width * 0.42f, size.height * 0.3f),
-            size = Size(size.width * 0.32f, size.height * 0.4f),
+            topLeft = Offset(size.width * 0.4f, size.height * 0.3f),
+            size = Size(size.width * 0.3f, size.height * 0.4f),
             style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
-        drawArc(
-            color = color,
-            startAngle = -45f,
-            sweepAngle = 90f,
-            useCenter = false,
-            topLeft = Offset(size.width * 0.42f, size.height * 0.16f),
-            size = Size(size.width * 0.5f, size.height * 0.68f),
-            style = Stroke(width = stroke, cap = StrokeCap.Round),
-        )
+        if (waves >= 2) {
+            drawArc(
+                color = color,
+                startAngle = -45f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(size.width * 0.4f, size.height * 0.16f),
+                size = Size(size.width * 0.52f, size.height * 0.68f),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
     }
 }
 
