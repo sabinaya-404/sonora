@@ -560,7 +560,7 @@ internal fun FullPlayerScreen(
             ) {
                 IconButton(onClick = onPrevious) {
                     Icon(
-                        imageVector = SonoraVectorIcons.SkipPrevious,
+                        imageVector = SonoraVectorIcons.PlayerPrevious,
                         contentDescription = "Previous",
                         tint = Color.White,
                         modifier = Modifier.size(42.dp),
@@ -596,7 +596,7 @@ internal fun FullPlayerScreen(
                 }
                 IconButton(onClick = onNext) {
                     Icon(
-                        imageVector = SonoraVectorIcons.SkipNext,
+                        imageVector = SonoraVectorIcons.PlayerNext,
                         contentDescription = "Next",
                         tint = Color.White,
                         modifier = Modifier.size(42.dp),

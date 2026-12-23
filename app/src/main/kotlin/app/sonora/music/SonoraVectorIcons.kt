@@ -258,6 +258,37 @@ object SonoraVectorIcons {
         ).build()
     }
 
+    /** Player skip marks, imported from the reference's `ic_player_next.xml` / `ic_player_previous.xml`. */
+    val PlayerNext: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "sn_player_next", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 960f, viewportHeight = 960f,
+        ).addPath(
+            pathData = PathParser().parsePathString(
+                "M144.5,207.9 L462.0,434.4 A56,56 0 0 1 462.0,525.6 L144.5,752.1 " +
+                    "A56,56 0 0 1 55.9,706.5 L55.9,253.5 A56,56 0 0 1 144.5,207.9 Z " +
+                    "M563.7,207.9 L881.3,434.4 A56,56 0 0 1 881.3,525.6 L563.7,752.1 " +
+                    "A56,56 0 0 1 475.2,706.5 L475.2,253.5 A56,56 0 0 1 563.7,207.9 Z",
+            ).toNodes(),
+            fill = stroke,
+        ).build()
+    }
+
+    val PlayerPrevious: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "sn_player_previous", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 960f, viewportHeight = 960f,
+        ).addPath(
+            pathData = PathParser().parsePathString(
+                "M814.2,207.9 L496.7,434.4 A56,56 0 0 0 496.7,525.6 L814.2,752.1 " +
+                    "A56,56 0 0 0 902.7,706.5 L902.7,253.5 A56,56 0 0 0 814.2,207.9 Z " +
+                    "M398.3,207.9 L80.7,434.4 A56,56 0 0 0 80.7,525.6 L398.3,752.1 " +
+                    "A56,56 0 0 0 486.8,706.5 L486.8,253.5 A56,56 0 0 0 398.3,207.9 Z",
+            ).toNodes(),
+            fill = stroke,
+        ).build()
+    }
+
     val Play: ImageVector by lazy {
         ImageVector.Builder(
             name = "sn_play", defaultWidth = 24.dp, defaultHeight = 24.dp,
