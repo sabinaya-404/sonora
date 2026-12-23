@@ -148,6 +148,18 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
 
     BackHandler(enabled = showFullPlayer) { showFullPlayer = false }
 
+    // Status bar icons follow what is behind them: the expanded player is always
+    // artwork-dark (white icons), the tabs follow the app theme.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val darkTheme = app.sonora.designsystem.LocalSonoraDarkTheme.current
+    androidx.compose.runtime.SideEffect {
+        val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+        val lightBars = !darkTheme && !showFullPlayer
+        controller.isAppearanceLightStatusBars = lightBars
+        controller.isAppearanceLightNavigationBars = lightBars
+    }
+
     val currentTrack = uiState.currentTrack
     val homeListState = rememberLazyListState()
     val newListState = rememberLazyListState()
