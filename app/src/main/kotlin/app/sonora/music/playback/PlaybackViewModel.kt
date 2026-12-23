@@ -112,6 +112,7 @@ data class PlaybackUiState(
     val sleepAtTrackEnd: Boolean = false,
     val playbackSpeed: Float = 1f,
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val showStatsForNerds: Boolean = false,
     val downloads: List<DownloadedEntry> = emptyList(),
     val downloadingIds: Set<String> = emptySet(),
     val downloadErrorMessage: String? = null,
@@ -142,6 +143,7 @@ class PlaybackViewModel(
     private val downloadStore = DownloadStore(application)
     private val trackDownloader = TrackDownloader(application, downloadStore)
     private val themeStore = ThemeStore(application)
+    private val settingsStore = PlaybackSettingsStore(application)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _uiState = MutableStateFlow(PlaybackUiState())
@@ -250,6 +252,11 @@ class PlaybackViewModel(
         scope.launch {
             themeStore.themeMode.collect { mode ->
                 _uiState.update { it.copy(themeMode = mode) }
+            }
+        }
+        scope.launch {
+            settingsStore.statsForNerds.collect { enabled ->
+                _uiState.update { it.copy(showStatsForNerds = enabled) }
             }
         }
         scope.launch {
@@ -610,6 +617,11 @@ class PlaybackViewModel(
     fun setThemeMode(mode: ThemeMode) {
         _uiState.update { it.copy(themeMode = mode) }
         viewModelScope.launch { themeStore.setThemeMode(mode) }
+    }
+
+    fun setStatsForNerds(enabled: Boolean) {
+        _uiState.update { it.copy(showStatsForNerds = enabled) }
+        viewModelScope.launch { settingsStore.setStatsForNerds(enabled) }
     }
 
     fun downloadedUriFor(trackId: String): String? =

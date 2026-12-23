@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -54,6 +55,8 @@ private val THEME_OPTIONS = listOf(
 internal fun AccountSheet(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    showStatsForNerds: Boolean,
+    onShowStatsForNerdsChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -71,6 +74,8 @@ internal fun AccountSheet(
             SettingsContent(
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,
+                showStatsForNerds = showStatsForNerds,
+                onShowStatsForNerdsChange = onShowStatsForNerdsChange,
                 onBack = { showSettings = false },
             )
         } else {
@@ -156,6 +161,8 @@ private fun AccountContent(onOpenSettings: () -> Unit) {
 private fun SettingsContent(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    showStatsForNerds: Boolean,
+    onShowStatsForNerdsChange: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
@@ -231,6 +238,39 @@ private fun SettingsContent(
             lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
+        )
+        Text(
+            text = "Playback",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 6.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Stats for nerds",
+                fontSize = 17.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Switch(
+                checked = showStatsForNerds,
+                onCheckedChange = onShowStatsForNerdsChange,
+                modifier = Modifier.semantics { contentDescription = "Stats for nerds" },
+            )
+        }
+        Text(
+            text = "Shows the real stream quality (codec, sample rate, bitrate) in the player.",
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp),
         )
     }
 }

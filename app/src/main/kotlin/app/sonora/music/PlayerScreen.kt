@@ -200,6 +200,7 @@ internal fun FullPlayerScreen(
     playbackSpeed: Float = 1f,
     onSetSleepTimer: (Int) -> Unit = {},
     onSetPlaybackSpeed: (Float) -> Unit = {},
+    showStatsForNerds: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -463,7 +464,7 @@ internal fun FullPlayerScreen(
             }
 
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            if (audioInfo != null) {
+            if (showStatsForNerds && audioInfo != null) {
                 Text(
                     text = audioInfo,
                     style = MaterialTheme.typography.labelSmall,

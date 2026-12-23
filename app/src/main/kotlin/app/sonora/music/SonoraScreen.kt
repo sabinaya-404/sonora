@@ -342,6 +342,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                         sleepTimerEndsAtMs = uiState.sleepTimerEndsAtMs,
                         sleepAtTrackEnd = uiState.sleepAtTrackEnd,
                         playbackSpeed = uiState.playbackSpeed,
+                        showStatsForNerds = uiState.showStatsForNerds,
                         onSetSleepTimer = viewModel::setSleepTimerMinutes,
                         onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
                         modifier = Modifier
@@ -355,6 +356,8 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                 AccountSheet(
                     themeMode = uiState.themeMode,
                     onThemeModeChange = viewModel::setThemeMode,
+                    showStatsForNerds = uiState.showStatsForNerds,
+                    onShowStatsForNerdsChange = viewModel::setStatsForNerds,
                     onDismiss = { showAccountSheet = false },
                 )
             }
