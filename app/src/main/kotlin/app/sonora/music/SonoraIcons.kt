@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -31,6 +32,102 @@ fun HomeGlyph(color: Color, modifier: Modifier = Modifier) {
             lineTo(size.width * 0.78f, size.height * 0.42f)
         }
         drawPath(body, color, style = stroke)
+    }
+}
+
+/** Filled house silhouette with a doorway cut out, as used in the tab bar. */
+@Composable
+fun FilledHomeGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val house = Path().apply {
+            fillType = PathFillType.EvenOdd
+            moveTo(size.width * 0.5f, size.height * 0.06f)
+            lineTo(size.width * 0.94f, size.height * 0.46f)
+            lineTo(size.width * 0.83f, size.height * 0.46f)
+            lineTo(size.width * 0.83f, size.height * 0.94f)
+            lineTo(size.width * 0.17f, size.height * 0.94f)
+            lineTo(size.width * 0.17f, size.height * 0.46f)
+            lineTo(size.width * 0.06f, size.height * 0.46f)
+            close()
+            // Doorway cutout.
+            moveTo(size.width * 0.38f, size.height * 0.95f)
+            lineTo(size.width * 0.38f, size.height * 0.66f)
+            lineTo(size.width * 0.62f, size.height * 0.66f)
+            lineTo(size.width * 0.62f, size.height * 0.95f)
+            close()
+        }
+        drawPath(house, color)
+    }
+}
+
+/** Four rounded squares in a grid (the "New" tab icon). */
+@Composable
+fun GridGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val cell = size.width * 0.38f
+        val corner = CornerRadius(size.width * 0.09f, size.width * 0.09f)
+        for (x in listOf(0.08f, 0.54f)) {
+            for (y in listOf(0.08f, 0.54f)) {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(size.width * x, size.height * y),
+                    size = Size(cell, cell),
+                    cornerRadius = corner,
+                )
+            }
+        }
+    }
+}
+
+/** Broadcast arcs around a center dot (the "Radio" tab icon). */
+@Composable
+fun RadioGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+        val center = Offset(size.width * 0.5f, size.height * 0.5f)
+        drawCircle(color, radius = size.width * 0.07f, center = center)
+        for (fraction in listOf(0.18f, 0.31f, 0.44f)) {
+            val diameter = size.width * fraction * 2f
+            val topLeft = Offset(center.x - diameter / 2f, center.y - diameter / 2f)
+            val arcSize = Size(diameter, diameter)
+            // Left arcs bulge left; right arcs bulge right.
+            drawArc(color, startAngle = 115f, sweepAngle = 130f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+            drawArc(color, startAngle = -65f, sweepAngle = 130f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        }
+    }
+}
+
+/**
+ * Music bag (the "Library" tab icon): a filled rounded bag with two lines on
+ * top and a music note knocked out in [cutout] (the bar/selected-pill color).
+ */
+@Composable
+fun LibraryBagGlyph(color: Color, cutout: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(w * 0.2f, h * 0.24f),
+            size = Size(w * 0.6f, h * 0.68f),
+            cornerRadius = CornerRadius(w * 0.13f, w * 0.13f),
+        )
+        val lineStroke = 2.dp.toPx()
+        drawLine(color, Offset(w * 0.36f, h * 0.1f), Offset(w * 0.64f, h * 0.1f), strokeWidth = lineStroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.32f, h * 0.17f), Offset(w * 0.68f, h * 0.17f), strokeWidth = lineStroke, cap = StrokeCap.Round)
+        // Note knocked out of the bag.
+        val beam = Path().apply {
+            moveTo(w * 0.37f, h * 0.47f)
+            lineTo(w * 0.63f, h * 0.39f)
+            lineTo(w * 0.63f, h * 0.5f)
+            lineTo(w * 0.37f, h * 0.58f)
+            close()
+        }
+        drawPath(beam, cutout)
+        drawRoundRect(cutout, Offset(w * 0.565f, h * 0.4f), Size(w * 0.065f, h * 0.34f), CornerRadius(w * 0.03f, w * 0.03f))
+        drawRoundRect(cutout, Offset(w * 0.37f, h * 0.48f), Size(w * 0.065f, h * 0.3f), CornerRadius(w * 0.03f, w * 0.03f))
+        drawOval(cutout, topLeft = Offset(w * 0.3f, h * 0.71f), size = Size(w * 0.19f, h * 0.14f))
+        drawOval(cutout, topLeft = Offset(w * 0.51f, h * 0.63f), size = Size(w * 0.19f, h * 0.14f))
     }
 }
 
