@@ -884,33 +884,7 @@ private fun LyricsInline(
                     modifier = Modifier
                         .fillMaxSize()
                         .onSizeChanged { size -> viewportHeightPx = size.height.toFloat() }
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            // Fade only the top/bottom bands: each rect must be
-                            // confined to its band, otherwise the brush clamps
-                            // to opaque past its endY and erases the whole list.
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, Color.Black),
-                                    startY = 0f,
-                                    endY = size.height * 0.18f,
-                                ),
-                                topLeft = Offset(0f, 0f),
-                                size = Size(size.width, size.height * 0.18f),
-                                blendMode = BlendMode.DstOut,
-                            )
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(Color.Black, Color.Transparent),
-                                    startY = size.height * 0.82f,
-                                    endY = size.height,
-                                ),
-                                topLeft = Offset(0f, size.height * 0.82f),
-                                size = Size(size.width, size.height * 0.18f),
-                                blendMode = BlendMode.DstOut,
-                            )
-                        },
+                        .fadingVerticalEdges(height = 56.dp),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
                 ) {
                     itemsIndexed(lines, key = { index, line -> "$index-${line.timeMs}" }) { index, line ->
