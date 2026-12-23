@@ -1,5 +1,7 @@
 package app.sonora.music
 
+import android.graphics.Bitmap
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,13 +33,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -46,11 +53,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
 import app.sonora.model.Track
 import app.sonora.music.playback.PlaybackUiState
+import coil.Coil
+import coil.request.ImageRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val HOME_MOOD_TITLES = setOf("Energize", "Feel good", "Relax", "Workout")
 
@@ -111,6 +125,135 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
             }
     }
     return HomeFeed(topPicks = topPicks, sections = sections)
+}
+
+/** Colors sampled from a track's artwork for the color-blended editorial card. */
+internal data class ArtworkBlend(
+    val vibrant: Color,
+    val average: Color,
+    val shadow: Color,
+)
+
+/**
+ * Samples artwork pixels into a vibrant color (saturated pixels), the overall
+ * average, and a shadow color (dark pixels). Falls back to the average for any
+ * group with no matching pixels. Returns null for empty input.
+ */
+internal fun artworkBlendFromPixels(pixels: IntArray): ArtworkBlend? {
+    if (pixels.isEmpty()) return null
+    var rSum = 0L; var gSum = 0L; var bSum = 0L
+    var vR = 0L; var vG = 0L; var vB = 0L; var vCount = 0
+    var dR = 0L; var dG = 0L; var dB = 0L; var dCount = 0
+    for (pixel in pixels) {
+        val r = (pixel shr 16) and 0xFF
+        val g = (pixel shr 8) and 0xFF
+        val b = pixel and 0xFF
+        rSum += r; gSum += g; bSum += b
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        if (max - min >= 45 && max >= 70) {
+            vR += r; vG += g; vB += b; vCount++
+        }
+        if (0.299 * r + 0.587 * g + 0.114 * b < 90.0 && max < 110) {
+            dR += r; dG += g; dB += b; dCount++
+        }
+    }
+    val count = pixels.size.toFloat()
+    fun avg(rs: Long, gs: Long, bs: Long, n: Float) = Color(
+        red = (rs / n) / 255f,
+        green = (gs / n) / 255f,
+        blue = (bs / n) / 255f,
+        alpha = 1f,
+    )
+    val average = avg(rSum, gSum, bSum, count)
+    val vibrant = if (vCount > 0) avg(vR, vG, vB, vCount.toFloat()) else average
+    val shadow = if (dCount > 0) avg(dR, dG, dB, dCount.toFloat()) else scaleColor(average, 0.4f)
+    return ArtworkBlend(vibrant = vibrant, average = average, shadow = shadow)
+}
+
+internal fun scaleColor(color: Color, factor: Float): Color = Color(
+    red = (color.red * factor).coerceIn(0f, 1f),
+    green = (color.green * factor).coerceIn(0f, 1f),
+    blue = (color.blue * factor).coerceIn(0f, 1f),
+    alpha = 1f,
+)
+
+internal fun mixColors(first: Color, second: Color, firstWeight: Float): Color {
+    val w = firstWeight.coerceIn(0f, 1f)
+    return Color(
+        red = first.red * w + second.red * (1f - w),
+        green = first.green * w + second.green * (1f - w),
+        blue = first.blue * w + second.blue * (1f - w),
+        alpha = 1f,
+    )
+}
+
+/** Darkens a color until its perceived luminance is at or below [maxLuminance]. */
+internal fun darkenForBackground(color: Color, maxLuminance: Float): Color {
+    var result = color
+    var guard = 0
+    while (luminance(result) > maxLuminance && guard < 24) {
+        result = scaleColor(result, 0.85f)
+        guard++
+    }
+    return result
+}
+
+internal fun luminance(color: Color): Float =
+    0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
+
+/** Gradient stops for the editorial card: vibrant at the top, shadow at the bottom. */
+internal fun editorialGradientColors(blend: ArtworkBlend?): List<Color> {
+    if (blend == null) {
+        return listOf(Color(0xFF17181B), Color(0xFF1C1E21), Color(0xFF17181B))
+    }
+    return listOf(
+        darkenForBackground(mixColors(blend.vibrant, blend.average, 0.55f), 0.42f),
+        darkenForBackground(blend.average, 0.34f),
+        darkenForBackground(mixColors(blend.shadow, blend.average, 0.7f), 0.24f),
+    )
+}
+
+@Composable
+private fun rememberArtworkBlend(artworkUri: String?): ArtworkBlend? {
+    val context = LocalContext.current
+    var blend by remember(artworkUri) { mutableStateOf<ArtworkBlend?>(null) }
+    LaunchedEffect(artworkUri) {
+        blend = null
+        val uri = artworkUri?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val bitmap = try {
+            withContext(Dispatchers.IO) {
+                val request = ImageRequest.Builder(context)
+                    .data(if (uri.startsWith("http")) upscaleArtworkUrl(uri) else uri)
+                    .size(48)
+                    .allowHardware(false)
+                    .build()
+                Coil.imageLoader(context).execute(request).drawable?.toBitmap()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+        if (bitmap != null) {
+            try {
+                val software = if (bitmap.config == Bitmap.Config.HARDWARE) {
+                    bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    bitmap
+                }
+                val small = Bitmap.createScaledBitmap(software, 32, 32, true)
+                val pixels = IntArray(32 * 32)
+                small.getPixels(pixels, 0, 32, 0, 0, 32, 32)
+                blend = artworkBlendFromPixels(pixels)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Keep the neutral card colors when sampling fails.
+            }
+        }
+    }
+    return blend
 }
 
 @Immutable
@@ -326,87 +469,120 @@ private fun EditorialTrackCard(
     palette: HomePalette,
     onClick: () -> Unit,
 ) {
-    Column(
+    val blend = rememberArtworkBlend(track.artworkUri)
+    val targetColors = editorialGradientColors(blend)
+    val topColor by animateColorAsState(targetColors[0], label = "topPickTop")
+    val midColor by animateColorAsState(targetColors[1], label = "topPickMid")
+    val bottomColor by animateColorAsState(targetColors[2], label = "topPickBottom")
+    val glowColor = (blend?.vibrant ?: palette.secondary).copy(alpha = 0.55f)
+    val haloColor = (blend?.average ?: palette.card).copy(alpha = 0.45f)
+    val onArtwork = Color.White
+    val onArtworkMuted = Color.White.copy(alpha = 0.72f)
+
+    Box(
         modifier = Modifier
             .width(312.dp)
             .height(398.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(palette.card)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(topColor, midColor, bottomColor),
+                ),
+            )
             .clickable(onClick = onClick),
     ) {
-        Column(
+        // Soft pools of the artwork's own colors blended into the card.
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(111.dp)
-                .padding(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 12.dp),
-        ) {
-            Text(
-                text = eyebrow,
-                fontSize = 10.sp,
-                fontWeight = FontWeight(650),
-                lineHeight = 11.sp,
-                letterSpacing = 0.6.sp,
-                color = palette.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = track.title,
-                fontSize = 22.sp,
-                fontWeight = FontWeight(650),
-                lineHeight = 33.sp,
-                letterSpacing = (-0.5).sp,
-                color = palette.foreground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 13.dp),
-            )
-            Text(
-                text = track.artist,
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
-                color = palette.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 1.dp),
-            )
-        }
-        TrackArtwork(
-            artworkUri = track.artworkUri,
-            artworkBitmap = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(236.dp),
-            cornerRadiusDp = 0,
-            imageAlignment = BiasAlignment(horizontalBias = 0f, verticalBias = -0.26f),
+                .align(Alignment.TopEnd)
+                .offset(x = 90.dp, y = (-50).dp)
+                .size(260.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(glowColor, Color.Transparent),
+                    ),
+                    CircleShape,
+                ),
         )
-        if (showBottom) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = (-70).dp, y = 60.dp)
+                .size(240.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(haloColor, Color.Transparent),
+                    ),
+                    CircleShape,
+                ),
+        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 12.dp),
+            ) {
+                Text(
+                    text = eyebrow,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight(650),
+                    lineHeight = 11.sp,
+                    letterSpacing = 0.6.sp,
+                    color = onArtworkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = track.title,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight(650),
+                    lineHeight = 33.sp,
+                    letterSpacing = (-0.5).sp,
+                    color = onArtwork,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 13.dp),
+                )
+                Text(
+                    text = track.artist,
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    color = onArtworkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 13.dp, vertical = 12.dp),
+                    .padding(start = 13.dp, end = 13.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = caption.orEmpty(),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    letterSpacing = (-0.15).sp,
-                    color = palette.foreground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                if (showBottom) {
+                    Text(
+                        text = caption.orEmpty(),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        letterSpacing = (-0.15).sp,
+                        color = onArtwork,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 Box(
                     modifier = Modifier
                         .size(27.dp)
                         .clip(CircleShape)
-                        .background(palette.secondary),
+                        .background(Color.White.copy(alpha = 0.22f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CardPlayGlyph(color = palette.foreground, modifier = Modifier.size(15.dp))
+                    CardPlayGlyph(color = onArtwork, modifier = Modifier.size(15.dp))
                 }
             }
         }
