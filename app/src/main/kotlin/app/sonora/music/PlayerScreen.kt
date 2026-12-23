@@ -216,14 +216,6 @@ internal fun FullPlayerScreen(
             alpha = 1f,
         )
     }
-    val bottomTint = remember(accent) {
-        Color(
-            red = accent.red * 0.55f,
-            green = accent.green * 0.55f,
-            blue = accent.blue * 0.55f,
-            alpha = 1f,
-        )
-    }
     LaunchedEffect(track.id, artwork) {
         tint = Color(0xFF1C1C1E)
         val bitmap = try {
@@ -295,13 +287,9 @@ internal fun FullPlayerScreen(
                 },
                 label = "backdrop",
             ) { state ->
-                // Blurred artwork underlay for the whole screen.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .aspectRatio(1f),
-                ) {
+                // Seamless wash: the artwork blurred across the whole screen so
+                // its own colors carry down behind every control.
+                Box(modifier = Modifier.fillMaxSize()) {
                 when {
                     state.uri != null && state.uri.startsWith("http") -> AsyncImage(
                         model = upscaleArtworkUrl(state.uri),
@@ -309,7 +297,11 @@ internal fun FullPlayerScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .blur(28.dp),
+                            .graphicsLayer {
+                                scaleX = 1.3f
+                                scaleY = 1.3f
+                            }
+                            .blur(48.dp),
                     )
                     state.bitmap != null -> Image(
                         bitmap = state.bitmap.asImageBitmap(),
@@ -317,7 +309,11 @@ internal fun FullPlayerScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .blur(28.dp),
+                            .graphicsLayer {
+                                scaleX = 1.3f
+                                scaleY = 1.3f
+                            }
+                            .blur(48.dp),
                     )
                     state.uri != null -> AsyncImage(
                         model = state.uri,
@@ -325,9 +321,25 @@ internal fun FullPlayerScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .blur(28.dp),
+                            .graphicsLayer {
+                                scaleX = 1.3f
+                                scaleY = 1.3f
+                            }
+                            .blur(48.dp),
                     )
                 }
+                // Gentle scrim so white content stays readable on bright artwork.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.28f),
+                                0.45f to Color.Black.copy(alpha = 0.12f),
+                                1f to Color.Black.copy(alpha = 0.5f),
+                            ),
+                        ),
+                )
                 }
                 // Sharp artwork fading into the blurred underlay: the gradient
                 // mask erases the bottom of this layer, revealing the identical
@@ -346,7 +358,7 @@ internal fun FullPlayerScreen(
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     colors = listOf(Color.Transparent, Color.Black),
-                                    startY = size.height * 0.45f,
+                                    startY = size.height * 0.35f,
                                     endY = size.height,
                                 ),
                                 blendMode = BlendMode.DstOut,
@@ -386,18 +398,6 @@ internal fun FullPlayerScreen(
                         ),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to tint.copy(alpha = 0.1f),
-                            0.28f to tint.copy(alpha = 0.55f),
-                            0.45f to bottomTint,
-                            1f to bottomTint,
-                        ),
-                    ),
-            )
         }
         Column(
             modifier = Modifier
