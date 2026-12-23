@@ -1164,16 +1164,16 @@ private fun VolumeBar(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp))
                 .background(Color.White.copy(alpha = 0.3f)),
         )
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .width(maxWidth * volume.coerceIn(0f, 1f))
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp))
                 .background(progressColor),
         )
     }
@@ -1242,8 +1242,8 @@ private fun SeekSlider(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
                     .background(trackColor.copy(alpha = 0.2f)),
             )
             if (fraction > 0f) {
@@ -1251,8 +1251,8 @@ private fun SeekSlider(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .width(maxWidth * fraction)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
                         .background(trackColor),
                 )
             }
