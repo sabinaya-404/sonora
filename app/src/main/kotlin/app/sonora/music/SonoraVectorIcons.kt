@@ -32,19 +32,19 @@ object SonoraVectorIcons {
             name = "sn_queue", defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {
+            // Three even rows: a bullet and a line, the lines sharing one
+            // optical right edge.
             path(stroke = stroke, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
-                moveTo(8f, 6f)
-                lineTo(21f, 6f)
-                moveTo(8f, 12f)
-                lineTo(21f, 12f)
-                moveTo(8f, 18f)
-                lineTo(13f, 18f)
+                for (y in listOf(6.5f, 12f, 17.5f)) {
+                    moveTo(8.5f, y)
+                    lineTo(20.5f, y)
+                }
             }
             path(fill = stroke) {
-                for (y in listOf(6f, 12f, 18f)) {
-                    moveTo(4.35f, y)
-                    arcToRelative(1.25f, 1.25f, 0f, true, true, -2.5f, 0f)
-                    arcToRelative(1.25f, 1.25f, 0f, true, true, 2.5f, 0f)
+                for (y in listOf(6.5f, 12f, 17.5f)) {
+                    moveTo(4.4f, y)
+                    arcToRelative(1.3f, 1.3f, 0f, true, true, -2.6f, 0f)
+                    arcToRelative(1.3f, 1.3f, 0f, true, true, 2.6f, 0f)
                     close()
                 }
             }
