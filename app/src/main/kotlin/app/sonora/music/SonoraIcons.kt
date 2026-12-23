@@ -108,26 +108,26 @@ fun LibraryBagGlyph(color: Color, cutout: Color, modifier: Modifier = Modifier) 
         val h = size.height
         drawRoundRect(
             color = color,
-            topLeft = Offset(w * 0.2f, h * 0.24f),
-            size = Size(w * 0.6f, h * 0.68f),
-            cornerRadius = CornerRadius(w * 0.13f, w * 0.13f),
+            topLeft = Offset(w * 0.19f, h * 0.29f),
+            size = Size(w * 0.62f, h * 0.61f),
+            cornerRadius = CornerRadius(w * 0.17f, w * 0.17f),
         )
-        val lineStroke = 2.dp.toPx()
-        drawLine(color, Offset(w * 0.36f, h * 0.1f), Offset(w * 0.64f, h * 0.1f), strokeWidth = lineStroke, cap = StrokeCap.Round)
-        drawLine(color, Offset(w * 0.32f, h * 0.17f), Offset(w * 0.68f, h * 0.17f), strokeWidth = lineStroke, cap = StrokeCap.Round)
+        val lineStroke = 1.5.dp.toPx()
+        drawLine(color, Offset(w * 0.37f, h * 0.11f), Offset(w * 0.63f, h * 0.11f), strokeWidth = lineStroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.31f, h * 0.2f), Offset(w * 0.69f, h * 0.2f), strokeWidth = lineStroke, cap = StrokeCap.Round)
         // Note knocked out of the bag.
         val beam = Path().apply {
-            moveTo(w * 0.37f, h * 0.47f)
-            lineTo(w * 0.63f, h * 0.39f)
-            lineTo(w * 0.63f, h * 0.5f)
-            lineTo(w * 0.37f, h * 0.58f)
+            moveTo(w * 0.39f, h * 0.5f)
+            lineTo(w * 0.63f, h * 0.43f)
+            lineTo(w * 0.63f, h * 0.53f)
+            lineTo(w * 0.39f, h * 0.6f)
             close()
         }
         drawPath(beam, cutout)
-        drawRoundRect(cutout, Offset(w * 0.565f, h * 0.4f), Size(w * 0.065f, h * 0.34f), CornerRadius(w * 0.03f, w * 0.03f))
-        drawRoundRect(cutout, Offset(w * 0.37f, h * 0.48f), Size(w * 0.065f, h * 0.3f), CornerRadius(w * 0.03f, w * 0.03f))
-        drawOval(cutout, topLeft = Offset(w * 0.3f, h * 0.71f), size = Size(w * 0.19f, h * 0.14f))
-        drawOval(cutout, topLeft = Offset(w * 0.51f, h * 0.63f), size = Size(w * 0.19f, h * 0.14f))
+        drawRoundRect(cutout, Offset(w * 0.565f, h * 0.43f), Size(w * 0.065f, h * 0.29f), CornerRadius(w * 0.03f, w * 0.03f))
+        drawRoundRect(cutout, Offset(w * 0.39f, h * 0.5f), Size(w * 0.065f, h * 0.27f), CornerRadius(w * 0.03f, w * 0.03f))
+        drawOval(cutout, topLeft = Offset(w * 0.315f, h * 0.7f), size = Size(w * 0.185f, h * 0.135f))
+        drawOval(cutout, topLeft = Offset(w * 0.5f, h * 0.63f), size = Size(w * 0.185f, h * 0.135f))
     }
 }
 
