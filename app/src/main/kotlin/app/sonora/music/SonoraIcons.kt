@@ -402,11 +402,11 @@ fun QueueGlyph(color: Color, modifier: Modifier = Modifier) {
         drawLine(color, Offset(size.width * 0.1f, size.height * 0.22f), Offset(size.width * 0.9f, size.height * 0.22f), strokeWidth = stroke, cap = StrokeCap.Round)
         drawLine(color, Offset(size.width * 0.1f, size.height * 0.46f), Offset(size.width * 0.9f, size.height * 0.46f), strokeWidth = stroke, cap = StrokeCap.Round)
         drawLine(color, Offset(size.width * 0.1f, size.height * 0.7f), Offset(size.width * 0.48f, size.height * 0.7f), strokeWidth = stroke, cap = StrokeCap.Round)
-        // Infinity: two small loops side by side.
-        val radius = size.width * 0.085f
+        // Infinity: two overlapping loops.
+        val radius = size.width * 0.08f
         val centerY = size.height * 0.72f
-        drawCircle(color, radius = radius, center = Offset(size.width * 0.63f, centerY), style = Stroke(width = stroke))
-        drawCircle(color, radius = radius, center = Offset(size.width * 0.81f, centerY), style = Stroke(width = stroke))
+        drawCircle(color, radius = radius, center = Offset(size.width * 0.7f, centerY), style = Stroke(width = stroke))
+        drawCircle(color, radius = radius, center = Offset(size.width * 0.8f, centerY), style = Stroke(width = stroke))
     }
 }
 
