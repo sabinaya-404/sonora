@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -605,5 +606,43 @@ fun ChevronDownGlyph(color: Color, modifier: Modifier = Modifier) {
             color,
             style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
+    }
+}
+
+@Composable
+fun CheckGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val path = Path().apply {
+            moveTo(size.width * 0.16f, size.height * 0.52f)
+            lineTo(size.width * 0.4f, size.height * 0.76f)
+            lineTo(size.width * 0.84f, size.height * 0.26f)
+        }
+        drawPath(
+            path,
+            color,
+            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
+
+@Composable
+fun GearGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val stroke = 1.8.dp.toPx()
+        val toothLength = size.width * 0.16f
+        val toothWidth = size.width * 0.13f
+        for (index in 0 until 8) {
+            rotate(index * 45f, center) {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(center.x - toothWidth / 2f, center.y - size.height * 0.47f),
+                    size = Size(toothWidth, toothLength),
+                    cornerRadius = CornerRadius(toothWidth / 2f, toothWidth / 2f),
+                )
+            }
+        }
+        drawCircle(color = color, radius = size.width * 0.31f, center = center, style = Stroke(width = stroke))
+        drawCircle(color = color, radius = size.width * 0.11f, center = center, style = Stroke(width = stroke))
     }
 }

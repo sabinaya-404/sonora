@@ -402,8 +402,8 @@ private fun HomeHeader(
                 .size(31.dp)
                 .clip(CircleShape)
                 .background(palette.secondary)
-                .clickable(onClick = onProfileClick)
-                .semantics { contentDescription = "Profile" },
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onProfileClick)
+                .semantics { contentDescription = "Account" },
             contentAlignment = Alignment.Center,
         ) {
             PersonGlyph(color = palette.primary, modifier = Modifier.size(16.dp))

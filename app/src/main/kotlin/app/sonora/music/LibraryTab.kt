@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.AlertDialog
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -115,6 +117,7 @@ internal fun LibraryTab(
     onRemoveDownload: (Track) -> Unit = {},
     onCreatePlaylist: (String) -> Unit = {},
     onRemoveFromPlaylist: (Track, String) -> Unit = { _, _ -> },
+    onOpenAccount: (() -> Unit)? = null,
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
@@ -170,6 +173,7 @@ internal fun LibraryTab(
                 },
                 showBack = section != SECTION_GROUPS,
                 onBack = { goBack() },
+                onOpenAccount = onOpenAccount,
             )
         }
 
@@ -579,10 +583,17 @@ private fun LibrarySearchField(
 }
 
 @Composable
-private fun LibraryHeader(title: String, showBack: Boolean, onBack: () -> Unit) {
+private fun LibraryHeader(
+    title: String,
+    showBack: Boolean,
+    onBack: () -> Unit,
+    onOpenAccount: (() -> Unit)? = null,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 12.dp),
     ) {
         if (showBack) {
             IconButton(onClick = onBack) {
@@ -599,7 +610,20 @@ private fun LibraryHeader(title: String, showBack: Boolean, onBack: () -> Unit) 
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        if (onOpenAccount != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onOpenAccount)
+                    .semantics { contentDescription = "Account" },
+                contentAlignment = Alignment.Center,
+            ) {
+                GearGlyph(color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
     }
 }
 

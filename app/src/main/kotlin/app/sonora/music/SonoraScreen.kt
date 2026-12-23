@@ -117,6 +117,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
+    var showAccountSheet by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -175,7 +176,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     uiState = uiState,
                     onRetryHome = viewModel::refreshHomeFeed,
                     onPlayTrack = { track -> viewModel.playTrack(track) },
-                    onProfileClick = { selectedTab = TAB_LIBRARY },
+                    onProfileClick = { showAccountSheet = true },
                     listState = homeListState,
                     contentPadding = tabContentPadding,
                 )
@@ -246,6 +247,7 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     onRemoveDownload = viewModel::removeDownload,
                     onCreatePlaylist = viewModel::createPlaylist,
                     onRemoveFromPlaylist = viewModel::removeFromPlaylist,
+                    onOpenAccount = { showAccountSheet = true },
                     listState = libraryListState,
                     contentPadding = tabContentPadding,
                 )
@@ -347,6 +349,14 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                             .padding(bottom = innerPadding.calculateBottomPadding()),
                     )
                 }
+            }
+
+            if (showAccountSheet) {
+                AccountSheet(
+                    themeMode = uiState.themeMode,
+                    onThemeModeChange = viewModel::setThemeMode,
+                    onDismiss = { showAccountSheet = false },
+                )
             }
 
             uiState.connectionError?.let { message ->
