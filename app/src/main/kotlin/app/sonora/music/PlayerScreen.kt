@@ -518,6 +518,10 @@ internal fun FullPlayerScreen(
                     onDownload = onDownloadTrack,
                     onRemoveDownload = onRemoveDownload,
                     onSleepTimer = { showTimer = true },
+                    onToggleShuffle = onToggleShuffle,
+                    shuffleEnabled = isShuffleEnabled,
+                    onCycleRepeat = onCycleRepeat,
+                    repeatMode = repeatMode,
                 )
             }
             if (!showLyrics) {
@@ -529,13 +533,19 @@ internal fun FullPlayerScreen(
                         .clickable { showLyrics = !showLyrics }
                         .semantics { contentDescription = "Lyrics" },
                 ) {
+                    NoteGlyph(
+                        color = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(16.dp),
+                    )
                     Text(
                         text = lyricsLines.firstOrNull { it.text.isNotBlank() }?.text ?: "Lyrics",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 10.dp),
                     )
                     ChevronRightGlyph(color = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                 }
@@ -607,62 +617,7 @@ internal fun FullPlayerScreen(
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                IconButton(onClick = onToggleShuffle) {
-                    ShuffleGlyph(
-                        color = if (isShuffleEnabled) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            Color.White.copy(alpha = 0.55f)
-                        },
-                        modifier = Modifier
-                            .size(24.dp)
-                            .semantics {
-                                contentDescription = if (isShuffleEnabled) {
-                                    "Shuffle on"
-                                } else {
-                                    "Shuffle off"
-                                }
-                            },
-                    )
-                }
-                Box(contentAlignment = Alignment.TopEnd) {
-                    IconButton(onClick = onCycleRepeat) {
-                        RepeatGlyph(
-                            color = if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                Color.White.copy(alpha = 0.55f)
-                            },
-                            modifier = Modifier
-                                .size(24.dp)
-                                .semantics {
-                                    contentDescription = when (repeatMode) {
-                                        androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat all"
-                                        androidx.media3.common.Player.REPEAT_MODE_ONE -> "Repeat one"
-                                        else -> "Repeat off"
-                                    }
-                                },
-                        )
-                    }
-                    if (repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) {
-                        Text(
-                            text = "1",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(end = 10.dp, top = 6.dp),
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(20.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -684,7 +639,7 @@ internal fun FullPlayerScreen(
             ) {
                 IconButton(onClick = { showLyrics = !showLyrics }) {
                     LyricsGlyph(
-                        color = accent,
+                        color = Color.White.copy(alpha = if (showLyrics) 1f else 0.85f),
                         modifier = Modifier
                             .size(26.dp)
                             .semantics { contentDescription = "Lyrics" },
@@ -697,13 +652,13 @@ internal fun FullPlayerScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     AirPlayGlyph(
-                        color = accent,
+                        color = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(26.dp),
                     )
                 }
                 IconButton(onClick = { showQueue = true }) {
                     ListGlyph(
-                        color = accent,
+                        color = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier
                             .size(26.dp)
                             .semantics { contentDescription = "Queue" },

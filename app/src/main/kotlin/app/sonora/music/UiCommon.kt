@@ -244,6 +244,10 @@ internal fun TrackOverflowMenu(
     onDownload: (Track) -> Unit = {},
     onRemoveDownload: (Track) -> Unit = {},
     onSleepTimer: (() -> Unit)? = null,
+    onToggleShuffle: (() -> Unit)? = null,
+    shuffleEnabled: Boolean = false,
+    onCycleRepeat: (() -> Unit)? = null,
+    repeatMode: Int = 0,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var choosingPlaylist by remember { mutableStateOf(false) }
@@ -297,6 +301,29 @@ internal fun TrackOverflowMenu(
                         onAddToQueue(track)
                     },
                 )
+                if (onToggleShuffle != null) {
+                    DropdownMenuItem(
+                        text = { Text(if (shuffleEnabled) "Shuffle off" else "Shuffle on") },
+                        onClick = {
+                            expanded = false
+                            onToggleShuffle()
+                        },
+                    )
+                }
+                if (onCycleRepeat != null) {
+                    val repeatLabel = when (repeatMode) {
+                        1 -> "Repeat one"
+                        2 -> "Repeat all"
+                        else -> "Repeat off"
+                    }
+                    DropdownMenuItem(
+                        text = { Text(repeatLabel) },
+                        onClick = {
+                            expanded = false
+                            onCycleRepeat()
+                        },
+                    )
+                }
                 if (onSleepTimer != null) {
                     DropdownMenuItem(
                         text = { Text("Sleep timer") },
