@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -564,9 +563,9 @@ private fun EditorialTrackCard(
                     artworkUri = track.artworkUri,
                     artworkBitmap = null,
                     modifier = Modifier
-                        .size(208.dp)
-                        .shadow(24.dp, RoundedCornerShape(12.dp)),
-                    cornerRadiusDp = 12,
+                        .fillMaxWidth()
+                        .height(236.dp),
+                    cornerRadiusDp = 0,
                 )
             }
             Row(
