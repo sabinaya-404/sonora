@@ -584,9 +584,9 @@ internal fun FullPlayerScreen(
                     } else {
                         Icon(
                             imageVector = if (isPlaying) {
-                                SonoraVectorIcons.Pause
+                                SonoraVectorIcons.PlayerPause
                             } else {
-                                SonoraVectorIcons.Play
+                                SonoraVectorIcons.PlayerPlay
                             },
                             contentDescription = null,
                             tint = Color.White,

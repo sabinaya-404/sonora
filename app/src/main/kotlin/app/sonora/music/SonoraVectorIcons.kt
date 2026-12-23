@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
@@ -222,6 +223,40 @@ object SonoraVectorIcons {
                 close()
             }
         }.build()
+
+    /**
+     * The player's play and pause marks, imported verbatim from BitChord's
+     * `composeResources/drawable/ic_player_play.xml` and `ic_player_pause.xml`
+     * (GPL-3.0): a rounded-corner triangle and two rounded bars, on their 960
+     * viewport.
+     */
+    val PlayerPlay: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "sn_player_play", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 960f, viewportHeight = 960f,
+        ).addPath(
+            pathData = PathParser().parsePathString(
+                "M406.6,242.0 L699.6,433.1 A56,56 0 0 1 699.6,526.9 L406.6,718.0 " +
+                    "A56,56 0 0 1 320.0,671.0 L320.0,289.0 A56,56 0 0 1 406.6,242.0 Z",
+            ).toNodes(),
+            fill = stroke,
+        ).build()
+    }
+
+    val PlayerPause: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "sn_player_pause", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 960f, viewportHeight = 960f,
+        ).addPath(
+            pathData = PathParser().parsePathString(
+                "M325,240 L405,240 A40,40 0 0 1 445,280 L445,680 A40,40 0 0 1 405,720 " +
+                    "L325,720 A40,40 0 0 1 285,680 L285,280 A40,40 0 0 1 325,240 Z " +
+                    "M555,240 L635,240 A40,40 0 0 1 675,280 L675,680 A40,40 0 0 1 635,720 " +
+                    "L555,720 A40,40 0 0 1 515,680 L515,280 A40,40 0 0 1 555,240 Z",
+            ).toNodes(),
+            fill = stroke,
+        ).build()
+    }
 
     val Play: ImageVector by lazy {
         ImageVector.Builder(
