@@ -1105,43 +1105,12 @@ private fun VolumeBar(
     modifier: Modifier = Modifier,
     progressColor: Color = Color.White,
 ) {
-    BoxWithConstraints(
-        modifier = modifier
-            .height(24.dp)
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    onVolumeChange((offset.x / size.width).coerceIn(0f, 1f))
-                }
-            }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        onVolumeChange((offset.x / size.width).coerceIn(0f, 1f))
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        onVolumeChange((change.position.x / size.width).coerceIn(0f, 1f))
-                        change.consume()
-                    },
-                )
-            },
-    ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxWidth()
-                .height(5.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(Color.White.copy(alpha = 0.3f)),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .width(maxWidth * volume.coerceIn(0f, 1f))
-                .height(5.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(progressColor),
-        )
-    }
+    ThinSlider(
+        value = volume,
+        onValueChange = onVolumeChange,
+        modifier = modifier,
+        activeColor = progressColor,
+    )
 }
 
 @Composable
@@ -1169,69 +1138,20 @@ private fun SeekSlider(
             color = labelColor,
         )
         Spacer(Modifier.size(8.dp))
-        BoxWithConstraints(
-            modifier = Modifier
-                .weight(1f)
-                .height(24.dp)
-                .pointerInput(trackId, durationMs) {
-                    detectTapGestures { offset ->
-                        if (durationMs > 0L) {
-                            val tapFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                            onSeek((tapFraction * durationMs).toLong())
-                        }
+        ThinSlider(
+            value = fraction,
+            onValueChange = { dragFraction = it },
+            onValueChangeFinished = {
+                dragFraction?.let { endFraction ->
+                    if (durationMs > 0L) {
+                        onSeek((endFraction * durationMs).toLong())
                     }
                 }
-                .pointerInput(trackId, durationMs) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                        },
-                        onHorizontalDrag = { change, _ ->
-                            dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                            change.consume()
-                        },
-                        onDragEnd = {
-                            dragFraction?.let { endFraction ->
-                                if (durationMs > 0L) {
-                                    onSeek((endFraction * durationMs).toLong())
-                                }
-                            }
-                            dragFraction = null
-                        },
-                        onDragCancel = { dragFraction = null },
-                    )
-                },
-        ) {
-            val thumbSize = if (dragFraction != null) 16.dp else 10.dp
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(trackColor.copy(alpha = 0.2f)),
-            )
-            if (fraction > 0f) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .width(maxWidth * fraction)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(trackColor),
-                )
-            }
-            if (dragFraction != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .offset(x = (maxWidth * fraction - thumbSize / 2).coerceIn(0.dp, maxWidth - thumbSize))
-                        .size(thumbSize)
-                        .clip(CircleShape)
-                        .background(trackColor),
-                )
-            }
-        }
+                dragFraction = null
+            },
+            modifier = Modifier.weight(1f),
+            activeColor = trackColor,
+        )
         Spacer(Modifier.size(8.dp))
         Text(
             text = if (showRemaining) {
