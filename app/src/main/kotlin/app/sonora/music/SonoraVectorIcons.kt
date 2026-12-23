@@ -33,15 +33,16 @@ object SonoraVectorIcons {
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {
             // Three even rows: a bullet and a line, the lines sharing one
-            // optical right edge.
+            // optical right edge. The rows span the same optical height as the
+            // lyrics bubble so the tools row reads as one weight.
             path(stroke = stroke, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
-                for (y in listOf(6.5f, 12f, 17.5f)) {
+                for (y in listOf(4.5f, 12f, 19.5f)) {
                     moveTo(8.5f, y)
                     lineTo(20.5f, y)
                 }
             }
             path(fill = stroke) {
-                for (y in listOf(6.5f, 12f, 17.5f)) {
+                for (y in listOf(4.5f, 12f, 19.5f)) {
                     moveTo(4.4f, y)
                     arcToRelative(1.3f, 1.3f, 0f, true, true, -2.6f, 0f)
                     arcToRelative(1.3f, 1.3f, 0f, true, true, 2.6f, 0f)
@@ -101,7 +102,7 @@ object SonoraVectorIcons {
             path(
                 stroke = stroke, strokeLineWidth = 1.6f, strokeLineCap = StrokeCap.Round,
             ) {
-                for ((radius, halfHeight) in listOf(1.4f to 1.3f, 2.9f to 2.6f, 4.4f to 3.9f)) {
+                for ((radius, halfHeight) in listOf(1.7f to 1.6f, 3.4f to 3.1f, 5.1f to 4.9f)) {
                     moveTo(12f - radius, 9f + halfHeight)
                     quadTo(12f - radius - halfHeight * 0.75f, 9f, 12f - radius, 9f - halfHeight)
                     moveTo(12f + radius, 9f + halfHeight)
@@ -109,17 +110,17 @@ object SonoraVectorIcons {
                 }
             }
             path(fill = stroke) {
-                moveTo(12f, 7.9f)
-                arcToRelative(1.1f, 1.1f, 0f, true, true, 0f, 2.2f)
-                arcToRelative(1.1f, 1.1f, 0f, true, true, 0f, -2.2f)
+                moveTo(12f, 7.8f)
+                arcToRelative(1.2f, 1.2f, 0f, true, true, 0f, 2.4f)
+                arcToRelative(1.2f, 1.2f, 0f, true, true, 0f, -2.4f)
                 close()
             }
             path(
                 stroke = stroke, strokeLineWidth = 1.7f, strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(12f, 14.4f)
-                lineTo(18.2f, 20.8f)
-                lineTo(5.8f, 20.8f)
+                moveTo(12f, 14.2f)
+                lineTo(18.7f, 21.5f)
+                lineTo(5.3f, 21.5f)
                 close()
             }
         }.build()
