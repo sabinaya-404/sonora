@@ -302,25 +302,26 @@ object SonoraVectorIcons {
             path(
                 fill = stroke,
                 stroke = stroke,
-                strokeLineWidth = 1.4f,
+                strokeLineWidth = 1.2f,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(3f, 9.4f)
-                lineTo(6.2f, 9.4f)
-                lineTo(10f, 5.5f)
-                lineTo(10f, 18.5f)
-                lineTo(6.2f, 14.6f)
-                lineTo(3f, 14.6f)
+                moveTo(2.5f, 9.2f)
+                lineTo(6f, 9.2f)
+                lineTo(10f, 5.2f)
+                lineTo(10f, 18.8f)
+                lineTo(6f, 14.8f)
+                lineTo(2.5f, 14.8f)
                 close()
             }
-            path(stroke = stroke, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round) {
+            // Waves grow outward from the cone, evenly spaced.
+            path(stroke = stroke, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round) {
                 if (waves >= 1) {
-                    moveTo(13.2f, 9.4f)
-                    quadTo(14.8f, 12f, 13.2f, 14.6f)
+                    moveTo(13f, 9.5f)
+                    quadTo(15.4f, 12f, 13f, 14.5f)
                 }
                 if (waves >= 2) {
-                    moveTo(15.8f, 6.8f)
-                    quadTo(19f, 12f, 15.8f, 17.2f)
+                    moveTo(15.6f, 6.9f)
+                    quadTo(19.4f, 12f, 15.6f, 17.1f)
                 }
             }
         }.build()
