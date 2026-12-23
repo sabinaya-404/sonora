@@ -427,27 +427,31 @@ internal fun FullPlayerScreen(
             if (showStatsForNerds && audioInfo != null) {
                 Text(
                     text = audioInfo,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 11.sp,
+                    letterSpacing = 0.4.sp,
+                    color = Color.White.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 6.dp),
+                        .padding(bottom = 8.dp),
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track.title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
+                        lineHeight = 29.sp,
+                        letterSpacing = (-0.4).sp,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = track.artist,
-                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 16.sp,
+                        lineHeight = 21.sp,
                         color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -503,7 +507,7 @@ internal fun FullPlayerScreen(
                     )
                     Text(
                         text = lyricsLines.firstOrNull { it.text.isNotBlank() }?.text ?: "Lyrics",
-                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 15.sp,
                         color = Color.White.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -658,8 +662,8 @@ internal fun FullPlayerScreen(
             }
             Text(
                 text = "This phone",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 11.sp,
+                color = Color.White.copy(alpha = 0.55f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1134,7 +1138,7 @@ private fun SeekSlider(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = formatDuration(positionMs),
-            style = MaterialTheme.typography.labelSmall,
+            fontSize = 11.sp,
             color = labelColor,
         )
         Spacer(Modifier.size(8.dp))
@@ -1159,7 +1163,7 @@ private fun SeekSlider(
             } else {
                 formatDuration(durationMs)
             },
-            style = MaterialTheme.typography.labelSmall,
+            fontSize = 11.sp,
             color = labelColor,
         )
     }
