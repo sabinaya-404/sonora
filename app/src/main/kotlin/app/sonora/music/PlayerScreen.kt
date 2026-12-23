@@ -582,27 +582,16 @@ internal fun FullPlayerScreen(
                             modifier = Modifier.size(36.dp),
                         )
                     } else {
-                        AnimatedContent(
-                            targetState = isPlaying,
-                            transitionSpec = {
-                                (androidx.compose.animation.scaleIn(initialScale = 0.75f) +
-                                    fadeIn(animationSpec = tween(durationMillis = 180))) togetherWith
-                                    (androidx.compose.animation.scaleOut(targetScale = 0.75f) +
-                                        fadeOut(animationSpec = tween(durationMillis = 140)))
+                        Icon(
+                            imageVector = if (isPlaying) {
+                                SonoraVectorIcons.Pause
+                            } else {
+                                SonoraVectorIcons.Play
                             },
-                            label = "playPause",
-                        ) { playing ->
-                            Icon(
-                                imageVector = if (playing) {
-                                    SonoraVectorIcons.Pause
-                                } else {
-                                    SonoraVectorIcons.Play
-                                },
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(52.dp),
-                            )
-                        }
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(52.dp),
+                        )
                     }
                 }
                 IconButton(onClick = onNext) {
@@ -1168,12 +1157,12 @@ private fun SeekSlider(
             activeBrush = Brush.horizontalGradient(
                 listOf(
                     trackColor.withHsl(
-                        saturation = { (it * 1.3f).coerceAtMost(1f) },
-                        lightness = { 0.62f },
+                        saturation = { it.coerceAtMost(0.85f) },
+                        lightness = { 0.6f },
                     ),
                     trackColor.withHsl(
-                        saturation = { (it * 1.15f).coerceAtMost(1f) },
-                        lightness = { 0.86f },
+                        saturation = { (it * 0.9f).coerceAtMost(0.8f) },
+                        lightness = { 0.78f },
                     ),
                 ),
             ),

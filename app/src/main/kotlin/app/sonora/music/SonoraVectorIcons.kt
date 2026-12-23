@@ -48,14 +48,7 @@ object SonoraVectorIcons {
                     close()
                 }
             }
-            // Infinity mark after the last line, as in the reference queue glyph.
-            path(stroke = stroke, strokeLineWidth = 1.6f, strokeLineCap = StrokeCap.Round) {
-                moveTo(16.4f, 18.6f)
-                curveTo(15.2f, 20.2f, 14.2f, 19.4f, 15f, 18f)
-                curveTo(15.8f, 16.6f, 16.8f, 17.4f, 17.8f, 18f)
-                curveTo(18.8f, 18.6f, 19.8f, 19.4f, 20.6f, 18f)
-                curveTo(21.4f, 16.6f, 20.4f, 15.8f, 19.2f, 17.4f)
-            }
+
         }.build()
     }
 
