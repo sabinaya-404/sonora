@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -50,6 +51,8 @@ internal fun ThinSlider(
     activeHeight: Dp = 12.dp,
     activeColor: Color = Color.White,
     inactiveColor: Color = Color.White.copy(alpha = 0.28f),
+    /** Optional gradient for the played fill; takes precedence over [activeColor]. */
+    activeBrush: Brush? = null,
 ) {
     var dragging by remember { mutableStateOf(false) }
     val height by animateDpAsState(
@@ -101,11 +104,12 @@ internal fun ThinSlider(
             drawRoundRect(color = inactiveColor, cornerRadius = corner)
             val fraction = currentValue.coerceIn(0f, 1f)
             if (fraction > 0f) {
-                drawRoundRect(
-                    color = activeColor,
-                    size = size.copy(width = size.width * fraction),
-                    cornerRadius = corner,
-                )
+                val fillSize = size.copy(width = size.width * fraction)
+                if (activeBrush != null) {
+                    drawRoundRect(brush = activeBrush, size = fillSize, cornerRadius = corner)
+                } else {
+                    drawRoundRect(color = activeColor, size = fillSize, cornerRadius = corner)
+                }
             }
         }
     }

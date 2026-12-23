@@ -538,7 +538,7 @@ internal fun FullPlayerScreen(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
             SeekSlider(
                 trackId = track.id,
                 positionFlow = positionFlow,
@@ -548,7 +548,7 @@ internal fun FullPlayerScreen(
                 trackColor = accent,
                 labelColor = Color.White.copy(alpha = 0.7f),
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1127,7 +1127,8 @@ private fun VolumeBar(
         value = volume,
         onValueChange = onVolumeChange,
         modifier = modifier,
-        activeColor = progressColor,
+        activeColor = Color.White.copy(alpha = 0.92f),
+        inactiveColor = Color.White.copy(alpha = 0.26f),
     )
 }
 
@@ -1149,13 +1150,7 @@ private fun SeekSlider(
         } else {
             0f
         }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = formatDuration(positionMs),
-            fontSize = 11.sp,
-            color = labelColor,
-        )
-        Spacer(Modifier.size(8.dp))
+    Column {
         ThinSlider(
             value = fraction,
             onValueChange = { dragFraction = it },
@@ -1167,18 +1162,40 @@ private fun SeekSlider(
                 }
                 dragFraction = null
             },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxWidth(),
             activeColor = trackColor,
+            activeBrush = Brush.horizontalGradient(
+                listOf(
+                    trackColor.withHsl(
+                        saturation = { (it * 1.3f).coerceAtMost(1f) },
+                        lightness = { 0.62f },
+                    ),
+                    trackColor.withHsl(
+                        saturation = { (it * 1.15f).coerceAtMost(1f) },
+                        lightness = { 0.86f },
+                    ),
+                ),
+            ),
         )
-        Spacer(Modifier.size(8.dp))
-        Text(
-            text = if (showRemaining) {
-                "-" + formatDuration((durationMs - positionMs).coerceAtLeast(0L))
-            } else {
-                formatDuration(durationMs)
-            },
-            fontSize = 11.sp,
-            color = labelColor,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = formatDuration(dragFraction?.let { it * durationMs }?.toLong() ?: positionMs),
+                fontSize = 11.sp,
+                color = labelColor,
+            )
+            Text(
+                text = if (showRemaining) {
+                    "-" + formatDuration((durationMs - positionMs).coerceAtLeast(0L))
+                } else {
+                    formatDuration(durationMs)
+                },
+                fontSize = 11.sp,
+                color = labelColor,
+            )
+        }
     }
 }
