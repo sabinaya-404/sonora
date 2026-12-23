@@ -96,21 +96,20 @@ object SonoraVectorIcons {
             name = "sn_airplay", defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {
+            // Three concentric broadcast arcs either side of the center dot,
+            // evenly spaced so the mark reads as one signal.
             path(
-                stroke = stroke, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round,
+                stroke = stroke, strokeLineWidth = 1.6f, strokeLineCap = StrokeCap.Round,
             ) {
-                moveTo(12f, 8.6f)
-                moveTo(9.4f, 11.2f)
-                curveTo(8f, 9.9f, 8f, 7.9f, 9.4f, 6.6f)
-                moveTo(14.6f, 11.2f)
-                curveTo(16f, 9.9f, 16f, 7.9f, 14.6f, 6.6f)
-                moveTo(6.9f, 13.7f)
-                curveTo(4.2f, 11.4f, 4.2f, 6.4f, 6.9f, 4.1f)
-                moveTo(17.1f, 13.7f)
-                curveTo(19.8f, 11.4f, 19.8f, 6.4f, 17.1f, 4.1f)
+                for ((radius, halfHeight) in listOf(1.4f to 1.3f, 2.9f to 2.6f, 4.4f to 3.9f)) {
+                    moveTo(12f - radius, 9f + halfHeight)
+                    quadTo(12f - radius - halfHeight * 0.75f, 9f, 12f - radius, 9f - halfHeight)
+                    moveTo(12f + radius, 9f + halfHeight)
+                    quadTo(12f + radius + halfHeight * 0.75f, 9f, 12f + radius, 9f - halfHeight)
+                }
             }
             path(fill = stroke) {
-                moveTo(12f, 8.2f)
+                moveTo(12f, 7.9f)
                 arcToRelative(1.1f, 1.1f, 0f, true, true, 0f, 2.2f)
                 arcToRelative(1.1f, 1.1f, 0f, true, true, 0f, -2.2f)
                 close()
@@ -118,9 +117,9 @@ object SonoraVectorIcons {
             path(
                 stroke = stroke, strokeLineWidth = 1.7f, strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(12f, 14.6f)
-                lineTo(18f, 21f)
-                lineTo(6f, 21f)
+                moveTo(12f, 14.4f)
+                lineTo(18.2f, 20.8f)
+                lineTo(5.8f, 20.8f)
                 close()
             }
         }.build()
