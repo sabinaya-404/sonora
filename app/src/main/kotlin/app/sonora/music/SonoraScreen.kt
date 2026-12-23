@@ -90,6 +90,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sonora.model.Track
@@ -408,46 +409,65 @@ private fun BottomBar(
                 }
             }
         }
+        val navbar = navbarColors()
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+            color = navbar.bar.copy(alpha = 0.92f),
             border = BorderStroke(
                 0.5.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                Color.White.copy(alpha = 0.18f),
             ),
-            shadowElevation = 4.dp,
+            shadowElevation = 8.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
-        Row(modifier = Modifier.fillMaxWidth().padding(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(5.dp)) {
             TabBarItem(
                 selected = selectedTab == TAB_HOME,
                 label = "Home",
                 onClick = { onSelect(TAB_HOME) },
                 modifier = Modifier.weight(1f),
-            ) { color -> HomeGlyph(color) }
+            ) { color, _ -> FilledHomeGlyph(color, Modifier.size(26.dp)) }
             TabBarItem(
                 selected = selectedTab == TAB_LIBRARY,
                 label = "Library",
                 onClick = { onSelect(TAB_LIBRARY) },
                 modifier = Modifier.weight(1f),
-            ) { color -> NoteGlyph(color) }
+            ) { color, cutout -> LibraryBagGlyph(color, cutout, Modifier.size(26.dp)) }
             TabBarItem(
                 selected = selectedTab == TAB_SEARCH,
                 label = "Search",
                 onClick = { onSelect(TAB_SEARCH) },
                 modifier = Modifier.weight(1f),
-            ) { color -> SearchGlyph(color) }
+            ) { color, _ -> SearchGlyph(color, Modifier.size(26.dp)) }
         }
         }
     }
 }
 
+private data class NavbarColors(
+    val bar: Color,
+    val selectedPill: Color,
+    val selectedForeground: Color,
+    val unselectedForeground: Color,
+)
+
+/** Floating glass tab bar colors from the reference: navy glass, deep-navy selected pill, red selected content. */
 @Composable
-private fun tabSelectedColor(): Color =
+private fun navbarColors(): NavbarColors =
     if (isSystemInDarkTheme()) {
-        MaterialTheme.colorScheme.surfaceVariant
+        NavbarColors(
+            bar = Color(0xFF2B3A63),
+            selectedPill = Color(0xFF15245C),
+            selectedForeground = Color(0xFFFA2D48),
+            unselectedForeground = Color.White,
+        )
     } else {
-        Color(0xFFE5E5EA)
+        NavbarColors(
+            bar = MaterialTheme.colorScheme.surface,
+            selectedPill = Color(0xFF15245C),
+            selectedForeground = Color(0xFFFA2D48),
+            unselectedForeground = MaterialTheme.colorScheme.onSurface,
+        )
     }
 
 @Composable
@@ -456,13 +476,11 @@ private fun TabBarItem(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: @Composable (Color) -> Unit,
+    icon: @Composable (Color, Color) -> Unit,
 ) {
-    val color = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val navbar = navbarColors()
+    val color = if (selected) navbar.selectedForeground else navbar.unselectedForeground
+    val cutout = if (selected) navbar.selectedPill else navbar.bar
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -471,13 +489,13 @@ private fun TabBarItem(
     )
     Column(
         modifier = modifier
-            .height(48.dp)
+            .height(56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .clip(CircleShape)
-            .background(if (selected) tabSelectedColor() else Color.Transparent)
+            .background(if (selected) navbar.selectedPill else Color.Transparent)
             .selectable(
                 selected = selected,
                 interactionSource = interactionSource,
@@ -489,10 +507,11 @@ private fun TabBarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        icon(color)
+        icon(color, cutout)
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
             color = color,
             modifier = Modifier.clearAndSetSemantics {},
         )
