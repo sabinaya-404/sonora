@@ -314,9 +314,15 @@ internal fun FullPlayerScreen(
                         }
                         .drawWithContent {
                             drawContent()
+                            // Smootherstep rather than a straight ramp: both ends
+                            // flatten, so neither where the fade starts nor where
+                            // it finishes reads as a line.
                             drawRect(
                                 brush = Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, Color.Black),
+                                    colors = List(FADE_CURVE_STOPS + 1) { index ->
+                                        val t = index / FADE_CURVE_STOPS.toFloat()
+                                        Color.Black.copy(alpha = smootherStep(t))
+                                    },
                                     startY = size.height * 0.35f,
                                     endY = size.height,
                                 ),
