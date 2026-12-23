@@ -412,12 +412,9 @@ private fun BottomBar(
             track?.let { playing ->
                 Surface(
                     shape = CircleShape,
-                    color = navbar.bar.copy(alpha = if (navbar.isDark) 0.92f else 0.88f),
-                    border = BorderStroke(
-                        0.5.dp,
-                        navbar.border,
-                    ),
-                    shadowElevation = 8.dp,
+                    color = miniPlayerSurfaceColor(),
+                    border = BorderStroke(0.5.dp, miniPlayerBorderColor()),
+                    shadowElevation = if (navbar.isDark) 8.dp else 3.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     MiniPlayerRow(
@@ -653,6 +650,22 @@ private fun MiniPlayerRow(
         }
     }
 }
+
+@Composable
+private fun miniPlayerSurfaceColor(): Color =
+    if (app.sonora.designsystem.LocalSonoraDarkTheme.current) {
+        Color(0xFF0B0B0D).copy(alpha = 0.92f)
+    } else {
+        Color.White.copy(alpha = 0.92f)
+    }
+
+@Composable
+private fun miniPlayerBorderColor(): Color =
+    if (app.sonora.designsystem.LocalSonoraDarkTheme.current) {
+        Color.White.copy(alpha = 0.18f)
+    } else {
+        Color(0xFFE3E3E6)
+    }
 
 @Composable
 private fun miniPlayerTitleColor(): Color =
