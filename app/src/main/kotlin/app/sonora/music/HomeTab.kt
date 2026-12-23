@@ -5,7 +5,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -268,7 +267,7 @@ private data class HomePalette(
 )
 
 @Composable
-private fun homePalette(): HomePalette = if (isSystemInDarkTheme()) {
+private fun homePalette(): HomePalette = if (app.sonora.designsystem.LocalSonoraDarkTheme.current) {
     HomePalette(
         background = Color(0xFF040404),
         foreground = Color(0xFFF8F8F8),

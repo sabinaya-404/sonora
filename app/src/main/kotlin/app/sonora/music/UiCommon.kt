@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -170,7 +169,7 @@ internal fun ShimmerBox(
         ),
         label = "shimmerShift",
     )
-    val dark = isSystemInDarkTheme()
+    val dark = app.sonora.designsystem.LocalSonoraDarkTheme.current
     val base = if (dark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFE8E8ED)
     val highlight = if (dark) Color(0xFF3A3A3C) else Color(0xFFF7F7FA)
     Box(

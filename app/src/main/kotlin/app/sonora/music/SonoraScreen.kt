@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -488,7 +487,7 @@ private data class NavbarColors(
 /** Floating glass tab bar colors from the reference: navy glass, deep-navy selected pill, red selected content. */
 @Composable
 private fun navbarColors(): NavbarColors =
-    if (isSystemInDarkTheme()) {
+    if (app.sonora.designsystem.LocalSonoraDarkTheme.current) {
         NavbarColors(
             bar = Color(0xFF2B3A63),
             selectedPill = Color(0xFF15245C),

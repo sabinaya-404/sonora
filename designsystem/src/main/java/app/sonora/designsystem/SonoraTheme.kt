@@ -1,12 +1,13 @@
 package app.sonora.designsystem
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,15 +67,20 @@ private val SonoraTypography = Typography(
     labelSmall = TextStyle(fontSize = 10.sp),
 )
 
+/** Effective app theme (dark by default). A future light/dark option will drive this. */
+val LocalSonoraDarkTheme = staticCompositionLocalOf { true }
+
 @Composable
 fun SonoraTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) SonoraDarkColors else SonoraLightColors,
-        typography = SonoraTypography,
-        shapes = SonoraShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalSonoraDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) SonoraDarkColors else SonoraLightColors,
+            typography = SonoraTypography,
+            shapes = SonoraShapes,
+            content = content,
+        )
+    }
 }
