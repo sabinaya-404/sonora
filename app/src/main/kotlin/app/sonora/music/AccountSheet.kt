@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,13 +34,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.sonora.music.account.AccountUiState
 import app.sonora.music.playback.ThemeMode
+import coil.compose.AsyncImage
 
 private val THEME_OPTIONS = listOf(
     ThemeMode.DARK to "Dark",
@@ -57,6 +63,10 @@ internal fun AccountSheet(
     onThemeModeChange: (ThemeMode) -> Unit,
     showStatsForNerds: Boolean,
     onShowStatsForNerdsChange: (Boolean) -> Unit,
+    accountState: AccountUiState = AccountUiState(),
+    onAddAccount: () -> Unit = {},
+    onReconnectAccount: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -79,13 +89,26 @@ internal fun AccountSheet(
                 onBack = { showSettings = false },
             )
         } else {
-            AccountContent(onOpenSettings = { showSettings = true })
+            AccountContent(
+                accountState = accountState,
+                onAddAccount = onAddAccount,
+                onReconnectAccount = onReconnectAccount,
+                onSignOut = onSignOut,
+                onOpenSettings = { showSettings = true },
+            )
         }
     }
 }
 
 @Composable
-private fun AccountContent(onOpenSettings: () -> Unit) {
+private fun AccountContent(
+    accountState: AccountUiState,
+    onAddAccount: () -> Unit,
+    onReconnectAccount: () -> Unit,
+    onSignOut: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val session = accountState.session
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -135,6 +158,86 @@ private fun AccountContent(onOpenSettings: () -> Unit) {
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
             modifier = Modifier.padding(start = 24.dp),
         )
+        when {
+            session != null -> {
+                AccountRow(
+                    title = session.profile?.name?.takeIf { it.isNotBlank() } ?: "Google account",
+                    subtitle = listOfNotNull(
+                        session.profile?.email?.takeIf { it.isNotBlank() },
+                        session.profile?.channelHandle?.takeIf { it.isNotBlank() },
+                    ).firstOrNull() ?: "YouTube Music",
+                    thumbnailUrl = session.profile?.thumbnailUrl,
+                    connected = true,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onReconnectAccount) { Text("Reconnect") }
+                    TextButton(onClick = onSignOut) { Text("Sign out") }
+                }
+            }
+            accountState.needsReconnect -> {
+                AccountRow(
+                    title = "Google account",
+                    subtitle = if (accountState.isConnecting) {
+                        "Connecting…"
+                    } else {
+                        "Session expired · reconnect to see your library"
+                    },
+                    thumbnailUrl = null,
+                    connected = false,
+                    trailingChevron = !accountState.isConnecting,
+                    onClick = if (accountState.isConnecting) null else onReconnectAccount,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onReconnectAccount, enabled = !accountState.isConnecting) {
+                        Text("Reconnect")
+                    }
+                    TextButton(onClick = onSignOut, enabled = !accountState.isConnecting) {
+                        Text("Sign out")
+                    }
+                }
+            }
+            else -> {
+                AccountRow(
+                    title = "Add an account",
+                    subtitle = if (accountState.isConnecting) {
+                        "Connecting…"
+                    } else {
+                        "Google · YouTube Music playlists, artists, albums"
+                    },
+                    thumbnailUrl = null,
+                    connected = false,
+                    trailingChevron = !accountState.isConnecting,
+                    onClick = if (accountState.isConnecting) null else onAddAccount,
+                )
+            }
+        }
+        if (session == null) {
+            Text(
+                text = "Sonora connects directly to YouTube Music with an unofficial API. " +
+                    "Your Google session is stored encrypted on this device, and Sonora never " +
+                    "sees your Google password.",
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 4.dp),
+            )
+        }
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+            modifier = Modifier.padding(start = 24.dp),
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -153,6 +256,79 @@ private fun AccountContent(onOpenSettings: () -> Unit) {
                     .padding(start = 16.dp),
             )
             ChevronRightGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun AccountRow(
+    title: String,
+    subtitle: String,
+    thumbnailUrl: String?,
+    connected: Boolean,
+    onClick: (() -> Unit)? = null,
+    trailingChevron: Boolean = false,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!thumbnailUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                PersonGlyph(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 14.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        when {
+            connected -> CheckGlyph(color = MaterialTheme.colorScheme.primary)
+            trailingChevron -> ChevronRightGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> Unit
         }
     }
 }

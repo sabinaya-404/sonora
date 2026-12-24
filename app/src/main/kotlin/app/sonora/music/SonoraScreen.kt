@@ -93,6 +93,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sonora.model.Track
+import app.sonora.music.account.AccountLoginScreen
+import app.sonora.music.account.AccountViewModel
 import app.sonora.music.media.AudioPermissions
 import app.sonora.music.playback.PlaybackUiState
 import app.sonora.music.playback.PlaybackViewModel
@@ -111,13 +113,18 @@ private const val TAB_SEARCH = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
+fun SonoraApp(
+    viewModel: PlaybackViewModel = viewModel(),
+    accountViewModel: AccountViewModel = viewModel(),
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val accountState by accountViewModel.uiState.collectAsStateWithLifecycle()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
     var showAccountSheet by rememberSaveable { mutableStateOf(false) }
+    var showAccountLogin by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -260,6 +267,16 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     onCreatePlaylist = viewModel::createPlaylist,
                     onRemoveFromPlaylist = viewModel::removeFromPlaylist,
                     onOpenAccount = { showAccountSheet = true },
+                    accountState = accountState,
+                    onLoadRemotePlaylists = accountViewModel::loadPlaylists,
+                    onLoadMoreRemotePlaylists = accountViewModel::loadMorePlaylists,
+                    onLoadRemoteArtists = accountViewModel::loadArtists,
+                    onLoadMoreRemoteArtists = accountViewModel::loadMoreArtists,
+                    onLoadRemoteAlbums = accountViewModel::loadAlbums,
+                    onLoadMoreRemoteAlbums = accountViewModel::loadMoreAlbums,
+                    onOpenRemotePlaylist = accountViewModel::openRemotePlaylist,
+                    onRefreshRemotePlaylist = accountViewModel::refreshRemotePlaylist,
+                    onLoadMoreRemotePlaylist = accountViewModel::loadMoreRemotePlaylist,
                     listState = libraryListState,
                     contentPadding = tabContentPadding,
                 )
@@ -370,7 +387,30 @@ fun SonoraApp(viewModel: PlaybackViewModel = viewModel()) {
                     onThemeModeChange = viewModel::setThemeMode,
                     showStatsForNerds = uiState.showStatsForNerds,
                     onShowStatsForNerdsChange = viewModel::setStatsForNerds,
+                    accountState = accountState,
+                    onAddAccount = {
+                        showAccountLogin = true
+                        showAccountSheet = false
+                    },
+                    onReconnectAccount = {
+                        showAccountLogin = true
+                        showAccountSheet = false
+                    },
+                    onSignOut = accountViewModel::signOut,
                     onDismiss = { showAccountSheet = false },
+                )
+            }
+
+            if (showAccountLogin) {
+                AccountLoginScreen(
+                    state = accountState,
+                    onClose = {
+                        if (accountState.isConnecting) accountViewModel.cancelPendingConnect()
+                        showAccountLogin = false
+                    },
+                    onClearError = accountViewModel::clearConnectError,
+                    onTokenLogin = accountViewModel::connectFromToken,
+                    onCookieLogin = accountViewModel::connectFromCookie,
                 )
             }
 

@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
@@ -32,6 +34,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +50,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.sonora.account.RemoteItemKind
+import app.sonora.account.RemoteLibrary
+import app.sonora.account.RemoteLibraryItem
 import app.sonora.model.Track
+import app.sonora.music.account.AccountUiState
+import app.sonora.music.account.RemoteListState
+import app.sonora.music.account.RemotePlaylistState
+import app.sonora.music.account.toTrack
 import app.sonora.music.playback.PlaybackUiState
 
 private const val SECTION_GROUPS = "groups"
@@ -60,6 +70,17 @@ private const val SECTION_PLAYLIST_DETAIL = "playlist_detail"
 private const val SECTION_DOWNLOADS = "downloads"
 private const val SECTION_ARTIST_DETAIL = "artist_detail"
 private const val SECTION_ALBUM_DETAIL = "album_detail"
+private const val SECTION_REMOTE_PLAYLISTS = "remote_playlists"
+private const val SECTION_REMOTE_ARTISTS = "remote_artists"
+private const val SECTION_REMOTE_ALBUMS = "remote_albums"
+private const val SECTION_REMOTE_PLAYLIST_DETAIL = "remote_playlist_detail"
+
+private val REMOTE_SECTIONS = setOf(
+    SECTION_REMOTE_PLAYLISTS,
+    SECTION_REMOTE_ARTISTS,
+    SECTION_REMOTE_ALBUMS,
+    SECTION_REMOTE_PLAYLIST_DETAIL,
+)
 
 internal fun groupTracksByArtist(tracks: List<Track>): List<Pair<String, List<Track>>> =
     tracks
@@ -118,6 +139,16 @@ internal fun LibraryTab(
     onCreatePlaylist: (String) -> Unit = {},
     onRemoveFromPlaylist: (Track, String) -> Unit = { _, _ -> },
     onOpenAccount: (() -> Unit)? = null,
+    accountState: AccountUiState = AccountUiState(),
+    onLoadRemotePlaylists: (Boolean) -> Unit = {},
+    onLoadMoreRemotePlaylists: () -> Unit = {},
+    onLoadRemoteArtists: (Boolean) -> Unit = {},
+    onLoadMoreRemoteArtists: () -> Unit = {},
+    onLoadRemoteAlbums: (Boolean) -> Unit = {},
+    onLoadMoreRemoteAlbums: () -> Unit = {},
+    onOpenRemotePlaylist: (String, String) -> Unit = { _, _ -> },
+    onRefreshRemotePlaylist: () -> Unit = {},
+    onLoadMoreRemotePlaylist: () -> Unit = {},
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
@@ -133,6 +164,8 @@ internal fun LibraryTab(
             SECTION_ARTIST_DETAIL -> SECTION_ARTISTS
             SECTION_ALBUM_DETAIL -> SECTION_ALBUMS
             SECTION_PLAYLIST_DETAIL -> SECTION_PLAYLISTS
+            SECTION_REMOTE_PLAYLIST_DETAIL -> SECTION_REMOTE_PLAYLISTS
+            SECTION_REMOTE_ARTISTS, SECTION_REMOTE_ALBUMS, SECTION_REMOTE_PLAYLISTS -> SECTION_GROUPS
             else -> SECTION_GROUPS
         }
         if (section == SECTION_GROUPS) {
@@ -142,6 +175,16 @@ internal fun LibraryTab(
     }
 
     BackHandler(enabled = section != SECTION_GROUPS) { goBack() }
+
+    val hasRemoteAccount = accountState.session != null
+    LaunchedEffect(section, hasRemoteAccount) {
+        if (!hasRemoteAccount) return@LaunchedEffect
+        when (section) {
+            SECTION_REMOTE_PLAYLISTS -> onLoadRemotePlaylists(false)
+            SECTION_REMOTE_ARTISTS -> onLoadRemoteArtists(false)
+            SECTION_REMOTE_ALBUMS -> onLoadRemoteAlbums(false)
+        }
+    }
 
     val tracks = remember(uiState.tracks, query) {
         filterLibraryTracks(uiState.tracks, query)
@@ -169,6 +212,11 @@ internal fun LibraryTab(
                     SECTION_PLAYLIST_DETAIL -> sectionTitle.ifBlank { sectionKey }
                     SECTION_ARTIST_DETAIL -> sectionKey
                     SECTION_ALBUM_DETAIL -> sectionTitle.ifBlank { sectionKey }
+                    SECTION_REMOTE_PLAYLISTS -> "Account playlists"
+                    SECTION_REMOTE_ARTISTS -> "Subscribed artists"
+                    SECTION_REMOTE_ALBUMS -> "Subscribed albums"
+                    SECTION_REMOTE_PLAYLIST_DETAIL ->
+                        accountState.playlistDetail.title.ifBlank { sectionTitle.ifBlank { "Playlist" } }
                     else -> "Library"
                 },
                 showBack = section != SECTION_GROUPS,
@@ -184,6 +232,84 @@ internal fun LibraryTab(
                     onQueryChange = { query = it },
                 )
             }
+        }
+
+        if (section in REMOTE_SECTIONS) {
+            if (accountState.session == null) {
+                item(key = "remote-disconnected") {
+                    Column(
+                        modifier = Modifier.padding(vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Reconnect your Google account to see your YouTube Music library.",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        if (onOpenAccount != null) {
+                            TextButton(onClick = onOpenAccount) { Text("Reconnect account") }
+                        }
+                    }
+                }
+            } else {
+                when (section) {
+                    SECTION_REMOTE_PLAYLISTS ->
+                        remoteListContent(
+                            state = accountState.playlists,
+                            emptyText =
+                                "No account playlists yet. Playlists you create or save in " +
+                                    "YouTube Music show up here.",
+                            onRefresh = { onLoadRemotePlaylists(true) },
+                            onLoadMore = onLoadMoreRemotePlaylists,
+                        ) { item ->
+                            GroupEntryRow(
+                                title = item.title.ifBlank { "Untitled playlist" },
+                                subtitle = item.subtitle?.takeIf(String::isNotBlank) ?: "Account playlist",
+                                artworkUri = item.thumbnailUrl,
+                                onClick = {
+                                    sectionTitle = item.title
+                                    onOpenRemotePlaylist(RemoteLibrary.playlistBrowseId(item), item.title)
+                                    section = SECTION_REMOTE_PLAYLIST_DETAIL
+                                },
+                            )
+                        }
+                    SECTION_REMOTE_ARTISTS ->
+                        remoteListContent(
+                            state = accountState.artists,
+                            emptyText = "No subscribed artists yet.",
+                            onRefresh = { onLoadRemoteArtists(true) },
+                            onLoadMore = onLoadMoreRemoteArtists,
+                        ) { item ->
+                            RemoteReadOnlyRow(
+                                title = item.title,
+                                subtitle = item.subtitle?.takeIf(String::isNotBlank) ?: "Artist",
+                                artworkUri = item.thumbnailUrl,
+                            )
+                        }
+                    SECTION_REMOTE_ALBUMS ->
+                        remoteListContent(
+                            state = accountState.albums,
+                            emptyText = "No subscribed albums yet.",
+                            onRefresh = { onLoadRemoteAlbums(true) },
+                            onLoadMore = onLoadMoreRemoteAlbums,
+                        ) { item ->
+                            RemoteReadOnlyRow(
+                                title = item.title,
+                                subtitle = item.subtitle?.takeIf(String::isNotBlank)
+                                    ?: item.artists.joinToString(", ").takeIf(String::isNotBlank)
+                                    ?: "Album",
+                                artworkUri = item.thumbnailUrl,
+                            )
+                        }
+                    SECTION_REMOTE_PLAYLIST_DETAIL ->
+                        remotePlaylistDetailContent(
+                            detail = accountState.playlistDetail,
+                            onRefresh = onRefreshRemotePlaylist,
+                            onLoadMore = onLoadMoreRemotePlaylist,
+                            onPlayTrack = onPlayTrack,
+                        )
+                }
+            }
+            return@LazyColumn
         }
 
         if (section != SECTION_GROUPS && (section == SECTION_SONGS ||
@@ -303,6 +429,53 @@ internal fun LibraryTab(
                             count = tracks.size,
                             onClick = { section = SECTION_SONGS },
                         ) { color -> NoteGlyph(color) }
+                    }
+                }
+                if (accountState.session != null || accountState.needsReconnect) {
+                    item(key = "remote-library-groups") {
+                        Column(
+                            modifier = feedItemEnter()
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surface),
+                        ) {
+                            Text(
+                                text = "YouTube Music",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
+                            )
+                            if (accountState.session == null) {
+                                LibraryGroupRow(
+                                    label = "Reconnect Google account",
+                                    onClick = { onOpenAccount?.invoke() },
+                                ) { color -> PersonGlyph(color) }
+                            } else {
+                                LibraryGroupRow(
+                                    label = "Account playlists",
+                                    count = accountState.playlists.items.size.takeIf {
+                                        accountState.playlists.hasLoaded
+                                    },
+                                    onClick = { section = SECTION_REMOTE_PLAYLISTS },
+                                ) { color -> ListGlyph(color) }
+                                LibraryDivider()
+                                LibraryGroupRow(
+                                    label = "Subscribed artists",
+                                    count = accountState.artists.items.size.takeIf {
+                                        accountState.artists.hasLoaded
+                                    },
+                                    onClick = { section = SECTION_REMOTE_ARTISTS },
+                                ) { color -> PersonGlyph(color) }
+                                LibraryDivider()
+                                LibraryGroupRow(
+                                    label = "Subscribed albums",
+                                    count = accountState.albums.items.size.takeIf {
+                                        accountState.albums.hasLoaded
+                                    },
+                                    onClick = { section = SECTION_REMOTE_ALBUMS },
+                                ) { color -> AlbumGlyph(color) }
+                            }
+                        }
                     }
                 }
                 if (!uiState.isLoading && uiState.errorMessage == null && tracks.isEmpty()) {
@@ -770,4 +943,228 @@ private fun LibraryTrackRow(
             .fillMaxWidth()
             .clickable { onPlayTrack(track, queue) },
     )
+}
+
+private fun LazyListScope.remoteListContent(
+    state: RemoteListState,
+    emptyText: String,
+    onRefresh: () -> Unit,
+    onLoadMore: () -> Unit,
+    itemContent: @Composable (RemoteLibraryItem) -> Unit,
+) {
+    item(key = "remote-refresh") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = onRefresh,
+                enabled = !state.isLoading && !state.isLoadingMore,
+            ) { Text("Refresh") }
+        }
+    }
+    if (state.isLoading && state.items.isEmpty()) {
+        item(key = "remote-loading") { LoadingTrackRows(count = 5) }
+    }
+    val error = state.errorMessage
+    if (error != null && state.items.isEmpty()) {
+        item(key = "remote-error") {
+            ErrorRow(
+                message = error,
+                onRetry = if (state.errorFromLoadMore) onLoadMore else onRefresh,
+            )
+        }
+    }
+    if (!state.isLoading && state.items.isEmpty() && error == null && state.hasLoaded) {
+        item(key = "remote-empty") {
+            Text(
+                text = emptyText,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+        }
+    }
+    items(state.items, key = { item -> "${item.kind}:${item.id}" }) { item ->
+        Box(modifier = feedItemEnter()) { itemContent(item) }
+    }
+    if (error != null && state.items.isNotEmpty()) {
+        item(key = "remote-more-error") {
+            ErrorRow(
+                message = error,
+                onRetry = if (state.errorFromLoadMore) onLoadMore else onRefresh,
+            )
+        }
+    }
+    if (state.nextContinuation != null && state.items.isNotEmpty()) {
+        item(key = "remote-more") {
+            RemoteLoadMoreRow(isLoading = state.isLoadingMore, onClick = onLoadMore)
+        }
+    }
+}
+
+private fun LazyListScope.remotePlaylistDetailContent(
+    detail: RemotePlaylistState,
+    onRefresh: () -> Unit,
+    onLoadMore: () -> Unit,
+    onPlayTrack: (Track, List<Track>) -> Unit,
+) {
+    if (detail.browseId == null) {
+        item(key = "remote-detail-none") {
+            Text(
+                text = "Open a playlist to see its songs.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+        }
+        return
+    }
+    item(key = "remote-detail-refresh") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = onRefresh,
+                enabled = !detail.isLoading && !detail.isLoadingMore,
+            ) { Text("Refresh") }
+        }
+    }
+    val songs = detail.items.filter { it.kind == RemoteItemKind.SONG }.mapNotNull { it.toTrack() }
+    val error = detail.errorMessage
+    if (detail.isLoading && detail.items.isEmpty()) {
+        item(key = "remote-detail-loading") { LoadingTrackRows(count = 6) }
+    }
+    if (error != null && detail.items.isEmpty()) {
+        item(key = "remote-detail-error") {
+            ErrorRow(
+                message = error,
+                onRetry = if (detail.errorFromLoadMore) onLoadMore else onRefresh,
+            )
+        }
+    }
+    if (!detail.isLoading && detail.pagesLoaded > 0 && detail.items.isEmpty() && error == null) {
+        item(key = "remote-detail-empty") {
+            Text(
+                text = "No songs in this playlist.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+        }
+    }
+    items(songs, key = { track -> track.id }) { track ->
+        Box(modifier = feedItemEnter()) {
+            RemoteTrackRow(track = track, onClick = { onPlayTrack(track, songs) })
+        }
+    }
+    if (error != null && detail.items.isNotEmpty()) {
+        item(key = "remote-detail-more-error") {
+            ErrorRow(
+                message = error,
+                onRetry = if (detail.errorFromLoadMore) onLoadMore else onRefresh,
+            )
+        }
+    }
+    if (detail.nextContinuation != null && detail.items.isNotEmpty()) {
+        item(key = "remote-detail-more") {
+            RemoteLoadMoreRow(isLoading = detail.isLoadingMore, onClick = onLoadMore)
+        }
+    }
+}
+
+@Composable
+private fun RemoteReadOnlyRow(
+    title: String,
+    subtitle: String,
+    artworkUri: String?,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+    ) {
+        TrackArtwork(artworkUri, null, Modifier.size(52.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+        ) {
+            Text(
+                text = title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = subtitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RemoteTrackRow(
+    track: Track,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        headlineContent = {
+            Text(
+                text = track.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = {
+            Text(
+                text = listOfNotNull(track.artist, track.album).joinToString(" • "),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingContent = { TrackArtwork(track.artworkUri, null, Modifier.size(56.dp)) },
+        trailingContent = {
+            Text(
+                text = formatDuration(track.durationMs),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    )
+}
+
+@Composable
+private fun RemoteLoadMoreRow(
+    isLoading: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onClick, enabled = !isLoading) {
+            if (isLoading) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(if (isLoading) "Loading…" else "Load more")
+        }
+    }
 }
