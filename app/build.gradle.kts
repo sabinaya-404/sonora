@@ -50,10 +50,8 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
             }
             isMinifyEnabled = true
             isShrinkResources = true
@@ -71,6 +69,19 @@ android {
 
     buildFeatures {
         compose = true
+    }
+}
+
+val missingReleaseSigningMessage =
+    "Release builds require signing credentials. Set sonora.release.storeFile, " +
+        "sonora.release.storePassword, sonora.release.keyAlias, and sonora.release.keyPassword " +
+        "(or the matching SONORA_RELEASE_* environment variables)."
+
+tasks.matching {
+    it.name in setOf("preReleaseBuild", "packageRelease", "packageReleaseBundle", "signReleaseBundle")
+}.configureEach {
+    doFirst {
+        if (!hasReleaseSigning) throw GradleException(missingReleaseSigningMessage)
     }
 }
 
