@@ -2,18 +2,20 @@
 # Pinned below the newest AndroidX releases: this project compiles against API 37.0,
 # and the newest Compose/Core/AndroidX releases require API 37.1+.
 agp = "9.5.3"
-kotlin = "2.4.10"
+kotlin = "2.5.0"
 composeBom = "2026.08.00"
 activityCompose = "1.13.0"
 junit = "4.13.2"
 datastore = "1.2.0"
 media3 = "1.9.0"
 lifecycle = "2.10.0"
-kotlinxSerialization = "1.9.0"
-kotlinxCoroutines = "1.10.2"
+kotlinxSerialization = "1.13.0"
+kotlinxCoroutines = "1.11.0"
 coil = "2.7.0"
 newPipeExtractor = "v0.27.2"
 palette = "1.0.0"
+ktor = "3.6.2"
+innerTubeX = "v0.14.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
@@ -33,6 +35,12 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 androidx-palette = { module = "androidx.palette:palette-ktx", version.ref = "palette" }
 newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newPipeExtractor" }
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
+innertubex-android = { module = "com.github.MetrolistGroup.innertubex:innertubex-android", version.ref = "innerTubeX" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
