@@ -6,17 +6,24 @@ import org.junit.Test
 
 class AccountLoginPolicyTest {
     @Test
-    fun allowsGoogleAndWorkspaceHttpsHosts() {
+    fun allowsGoogleAndYouTubeMusicSignInHosts() {
         assertTrue(isAllowedLoginUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"))
+        assertTrue(isAllowedLoginUrl("https://accounts.youtube.com/accounts/SetSID"))
+        assertTrue(isAllowedLoginUrl("https://consent.youtube.com/m"))
+        assertTrue(isAllowedLoginUrl("https://myaccount.google.com/"))
         assertTrue(isAllowedLoginUrl("https://music.youtube.com/"))
-        assertTrue(isAllowedLoginUrl("https://login.microsoftonline.com/common/oauth2/authorize"))
         assertTrue(isAllowedLoginUrl("https://accounts.google.com:443/signin"))
     }
 
     @Test
-    fun blocksPlayStoreHostAndSubdomains() {
+    fun blocksOtherHostsAndLookalikes() {
+        assertFalse(isAllowedLoginUrl("https://login.microsoftonline.com/common/oauth2/authorize"))
         assertFalse(isAllowedLoginUrl("https://play.google.com/store/apps/details?id=com.google.android.youtube"))
         assertFalse(isAllowedLoginUrl("https://music.play.google.com/"))
+        assertFalse(isAllowedLoginUrl("https://accounts.google.com.evil.test/"))
+        assertFalse(isAllowedLoginUrl("https://notaccounts.google.com/"))
+        assertFalse(isAllowedLoginUrl("https://accounts.google.com./"))
+        assertFalse(isAllowedLoginUrl("https://accounts.google.com@evil.test/"))
     }
 
     @Test
