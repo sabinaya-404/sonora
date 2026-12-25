@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import app.sonora.model.Track
+import app.sonora.account.RemoteLibraryItem
+import app.sonora.music.account.toTrack
 import app.sonora.music.playback.HomeSectionLayout
 import app.sonora.music.playback.PlaybackUiState
 import coil.Coil
@@ -78,11 +80,12 @@ internal data class HomeFeedSection(
     val description: String? = null,
     val key: String = title,
     val layout: HomeSectionLayout = HomeSectionLayout.CARDS,
+    val remoteItems: List<RemoteLibraryItem> = emptyList(),
 )
 
-/** Splits tracks into swipeable columns of [rowsPerColumn] rows (YouTube Music Home pattern). */
-internal fun trackColumns(tracks: List<Track>, rowsPerColumn: Int = 5): List<List<Track>> =
-    tracks.chunked(rowsPerColumn)
+/** Splits items into swipeable columns of [rowsPerColumn] rows (YouTube Music Home pattern). */
+internal fun <T> trackColumns(items: List<T>, rowsPerColumn: Int = 5): List<List<T>> =
+    items.chunked(rowsPerColumn)
 
 internal data class HomeFeed(
     val topPicks: List<Track>,
@@ -91,11 +94,15 @@ internal data class HomeFeed(
 
 /**
  * Turns the real home feed and listening history into the Listen Now sections:
- * two editorial picks from actual tracks, then Recently Played, Made for You and
- * the remaining feed sections (artist picks as "More Like <artist>").
+ * two editorial picks from actual tracks, then Recents, the known YouTube
+ * shelves in a fixed order (albums, listen again, mixes, this year,
+ * community) and the remaining feed sections (artist picks as "More Like
+ * <artist>"). Mood shelves are dropped.
  */
 internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
-    val homeSections = state.homeSections.filter { section -> section.tracks.isNotEmpty() }
+    val homeSections = state.homeSections.filter { section ->
+        section.tracks.isNotEmpty() || section.remoteItems.isNotEmpty()
+    }
     val homeTracks = homeSections.flatMap { section -> section.tracks }.distinctBy { track -> track.id }
     val recents = state.recents.distinctBy { track -> track.id }
     val fallbackPicks = state.favorites + state.tracks
@@ -103,8 +110,8 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
         .distinctBy { track -> track.id }
         .take(2)
 
-    val madeForYouSource = homeSections.firstOrNull { section -> section.title in HOME_MOOD_TITLES }
-        ?: homeSections.firstOrNull()
+    val indexed = homeSections.mapIndexed { index, section -> index to section }
+    val used = mutableSetOf<Int>()
 
     val sections = buildList {
         val recentTracks = recents.take(20)
@@ -118,19 +125,32 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
                 ),
             )
         }
-        if (madeForYouSource != null) {
+
+        fun knownShelf(matches: (String) -> Boolean, layout: HomeSectionLayout, cap: Int) {
+            val found = indexed.firstOrNull { (index, section) ->
+                index !in used && matches(section.title.lowercase())
+            } ?: return
+            used += found.first
+            val section = found.second
             add(
                 HomeFeedSection(
-                    title = "Made for You",
-                    tracks = madeForYouSource.tracks.distinctBy { track -> track.id }.take(12),
-                    description = "A little of what you love. A little of what's next.",
-                    key = "made-for-you",
+                    title = section.title,
+                    tracks = section.tracks.distinctBy { track -> track.id }.take(cap),
+                    key = "home-${found.first}-${section.title}",
+                    layout = layout,
+                    remoteItems = section.remoteItems.take(cap),
                 ),
             )
         }
-        homeSections
-            .mapIndexed { index, section -> index to section }
-            .filter { (_, section) -> section.title != madeForYouSource?.title }
+
+        knownShelf({ it.contains("album") }, HomeSectionLayout.CARDS, 10)
+        knownShelf({ it.contains("listen again") }, HomeSectionLayout.COLUMNS, 20)
+        knownShelf({ it.contains("song mixes") }, HomeSectionLayout.COLUMNS, 20)
+        knownShelf({ it.contains("this year") }, HomeSectionLayout.CARDS, 10)
+        knownShelf({ it.contains("community") }, HomeSectionLayout.CARDS, 10)
+
+        indexed
+            .filter { (index, section) -> index !in used && section.title !in HOME_MOOD_TITLES }
             .sortedBy { (_, section) -> if (section.title.startsWith(LISTENED_TO_PREFIX)) 0 else 1 }
             .forEach { (index, section) ->
                 val title = if (section.title.startsWith(LISTENED_TO_PREFIX)) {
@@ -144,6 +164,7 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
                         tracks = section.tracks.distinctBy { track -> track.id }.take(12),
                         key = "home-$index-${section.title}",
                         layout = section.layout,
+                        remoteItems = section.remoteItems.take(12),
                     ),
                 )
             }
@@ -654,7 +675,12 @@ private fun HomeMusicSection(
     val rowState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val columns = trackColumns(section.tracks)
-    val itemCount = if (section.layout == HomeSectionLayout.COLUMNS) columns.size else section.tracks.size
+    val remoteColumns = section.remoteItems.takeIf { it.isNotEmpty() }?.let { trackColumns(it) }
+    val itemCount = when {
+        section.layout == HomeSectionLayout.COLUMNS -> remoteColumns?.size ?: columns.size
+        section.remoteItems.isNotEmpty() -> section.remoteItems.size
+        else -> section.tracks.size
+    }
 
     Column(
         modifier = Modifier
@@ -707,7 +733,29 @@ private fun HomeMusicSection(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             )
         }
-        if (section.layout == HomeSectionLayout.COLUMNS) {
+        if (section.layout == HomeSectionLayout.COLUMNS && remoteColumns != null) {
+            LazyRow(
+                state = rowState,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                itemsIndexed(
+                    items = remoteColumns,
+                    key = { index, column -> "rcolumn-$index-${column.firstOrNull()?.id.orEmpty()}" },
+                ) { _, column ->
+                    Column(modifier = Modifier.width(300.dp)) {
+                        column.forEachIndexed { rowIndex, item ->
+                            RemoteTrackRow(
+                                item = item,
+                                palette = palette,
+                                onClick = item.toTrack()?.let { track -> { onPlayTrack(track) } },
+                                modifier = Modifier.padding(top = if (rowIndex == 0) 0.dp else 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (section.layout == HomeSectionLayout.COLUMNS) {
             LazyRow(
                 state = rowState,
                 contentPadding = PaddingValues(horizontal = 20.dp),
@@ -726,6 +774,24 @@ private fun HomeMusicSection(
                                 modifier = Modifier.padding(top = if (rowIndex == 0) 0.dp else 4.dp),
                             )
                         }
+                    }
+                }
+            }
+        } else if (section.remoteItems.isNotEmpty()) {
+            LazyRow(
+                state = rowState,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                itemsIndexed(
+                    items = section.remoteItems,
+                    key = { index, item -> "remote-$index-${item.id}" },
+                ) { _, item ->
+                    val track = item.toTrack()
+                    if (track != null) {
+                        AlbumCard(track = track, palette = palette, onClick = { onPlayTrack(track) })
+                    } else {
+                        CollectionCard(item = item, palette = palette)
                     }
                 }
             }
@@ -757,17 +823,56 @@ private fun TrackListRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    EntryRow(
+        artworkUri = track.artworkUri,
+        title = track.title,
+        subtitle = track.artist,
+        palette = palette,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun RemoteTrackRow(
+    item: RemoteLibraryItem,
+    palette: HomePalette,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    EntryRow(
+        artworkUri = item.thumbnailUrl,
+        title = item.title,
+        subtitle = item.rowSubtitle(),
+        palette = palette,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+private fun RemoteLibraryItem.rowSubtitle(): String =
+    artists.joinToString(", ").ifBlank { subtitle.orEmpty() }
+
+@Composable
+private fun EntryRow(
+    artworkUri: String?,
+    title: String,
+    subtitle: String,
+    palette: HomePalette,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = "${track.title} by ${track.artist}" },
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .semantics { contentDescription = "$title by $subtitle" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TrackArtwork(
-            artworkUri = track.artworkUri,
+            artworkUri = artworkUri,
             artworkBitmap = null,
             modifier = Modifier.size(48.dp),
             cornerRadiusDp = 6,
@@ -778,7 +883,7 @@ private fun TrackListRow(
                 .padding(start = 10.dp),
         ) {
             Text(
-                text = track.title,
+                text = title,
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
                 color = palette.foreground,
@@ -786,7 +891,7 @@ private fun TrackListRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = track.artist,
+                text = subtitle,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
                 color = palette.muted,
@@ -794,6 +899,41 @@ private fun TrackListRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+@Composable
+private fun CollectionCard(
+    item: RemoteLibraryItem,
+    palette: HomePalette,
+) {
+    Column(modifier = Modifier.width(155.dp)) {
+        TrackArtwork(
+            artworkUri = item.thumbnailUrl,
+            artworkBitmap = null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            cornerRadiusDp = 7,
+        )
+        Text(
+            text = item.title,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Normal,
+            lineHeight = 19.sp,
+            color = palette.foreground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 7.dp),
+        )
+        Text(
+            text = item.rowSubtitle(),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = palette.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

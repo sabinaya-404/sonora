@@ -36,13 +36,12 @@ class HomeFeedTest {
 
         assertEquals(listOf("t1", "t2"), feed.topPicks.map { it.id })
         assertEquals(
-            listOf("Recents", "Made for You", "More Like The Weeknd", "Trending songs", "Relax"),
+            listOf("Recents", "More Like The Weeknd", "Trending songs"),
             feed.sections.map { it.title },
         )
         assertEquals(listOf("rec1", "rec2"), feed.sections.first().tracks.map { it.id })
-        assertEquals(listOf("e1", "e2"), feed.sections[1].tracks.map { it.id })
-        assertEquals("A little of what you love. A little of what's next.", feed.sections[1].description)
-        assertEquals(listOf("a1"), feed.sections[2].tracks.map { it.id })
+        assertEquals(listOf("a1"), feed.sections[1].tracks.map { it.id })
+        assertEquals(listOf("t1", "t2"), feed.sections[2].tracks.map { it.id })
     }
 
     @Test
@@ -76,39 +75,75 @@ class HomeFeedTest {
     }
 
     @Test
-    fun usesFirstFeedSectionForMadeForYouWhenNoMoodSectionExists() {
+    fun dropsMoodSectionsAndMadeForYou() {
         val state = PlaybackUiState(
             homeSections = listOf(
+                HomeSection("Trending songs", listOf(track("t1")), HomeSectionLayout.CARDS),
+                HomeSection("Energize", listOf(track("e1")), HomeSectionLayout.CARDS),
+                HomeSection("Relax", listOf(track("r1")), HomeSectionLayout.CARDS),
+            ),
+        )
+
+        val feed = buildHomeFeed(state)
+
+        assertEquals(listOf("Trending songs"), feed.sections.map { it.title })
+        assertNull(feed.sections.single().description)
+    }
+
+    @Test
+    fun ordersKnownShelvesWithPlannedLayouts() {
+        fun item(id: String) =
+            app.sonora.account.RemoteLibraryItem(
+                kind = app.sonora.account.RemoteItemKind.PLAYLIST,
+                id = id,
+                title = "Item $id",
+            )
+        val state = PlaybackUiState(
+            homeSections = listOf(
+                HomeSection("From the community", emptyList(), HomeSectionLayout.CARDS, listOf(item("c1"))),
+                HomeSection("Listen again", listOf(track("l1")), HomeSectionLayout.CARDS),
+                HomeSection("Song mixes", emptyList(), HomeSectionLayout.CARDS, listOf(item("m1"))),
+                HomeSection("Albums and Singles", emptyList(), HomeSectionLayout.CARDS, listOf(item("a1"))),
+                HomeSection("This year", emptyList(), HomeSectionLayout.CARDS, listOf(item("y1"))),
                 HomeSection("Trending songs", listOf(track("t1")), HomeSectionLayout.CARDS),
             ),
         )
 
         val feed = buildHomeFeed(state)
 
-        assertEquals(listOf("Made for You"), feed.sections.map { it.title })
-        assertNotNull(feed.sections.single().description)
+        assertEquals(
+            listOf("Albums and Singles", "Listen again", "Song mixes", "This year", "From the community", "Trending songs"),
+            feed.sections.map { it.title },
+        )
+        assertEquals(HomeSectionLayout.CARDS, feed.sections[0].layout)
+        assertEquals(listOf("a1"), feed.sections[0].remoteItems.map { it.id })
+        assertEquals(HomeSectionLayout.COLUMNS, feed.sections[1].layout)
+        assertEquals(HomeSectionLayout.COLUMNS, feed.sections[2].layout)
+        assertEquals(listOf("m1"), feed.sections[2].remoteItems.map { it.id })
+        assertEquals(HomeSectionLayout.CARDS, feed.sections[3].layout)
+        assertEquals(HomeSectionLayout.CARDS, feed.sections[4].layout)
     }
 
     @Test
     fun appendedSectionsKeepExistingKeysWhenOrderShifts() {
         val initial = PlaybackUiState(
             homeSections = listOf(
-                HomeSection("Energize", listOf(track("e1")), HomeSectionLayout.CARDS),
-                HomeSection("Relax", listOf(track("r1")), HomeSectionLayout.CARDS),
+                HomeSection("Trending songs", listOf(track("t1")), HomeSectionLayout.CARDS),
+                HomeSection("Covers and remixes", listOf(track("c1")), HomeSectionLayout.CARDS),
             ),
         )
-        val relaxKeyBefore = buildHomeFeed(initial).sections.single { it.title == "Relax" }.key
+        val coversKeyBefore = buildHomeFeed(initial).sections.single { it.title == "Covers and remixes" }.key
 
         val appended = initial.copy(
             homeSections = initial.homeSections + listOf(
                 HomeSection("Because you listened to X", listOf(track("b1")), HomeSectionLayout.CARDS),
-                HomeSection("Relax", listOf(track("r2")), HomeSectionLayout.CARDS),
+                HomeSection("Covers and remixes", listOf(track("c2")), HomeSectionLayout.CARDS),
             ),
         )
         val sections = buildHomeFeed(appended).sections
 
-        assertEquals(listOf("Made for You", "More Like X", "Relax", "Relax"), sections.map { it.title })
-        assertEquals(relaxKeyBefore, sections.first { it.title == "Relax" }.key)
+        assertEquals(listOf("More Like X", "Trending songs", "Covers and remixes", "Covers and remixes"), sections.map { it.title })
+        assertEquals(coversKeyBefore, sections.first { it.title == "Covers and remixes" }.key)
         assertEquals(sections.size, sections.map { it.key }.distinct().size)
     }
 

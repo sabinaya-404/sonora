@@ -99,13 +99,13 @@ internal fun RemoteLibraryItem.toTrack(): Track? {
     )
 }
 
-/** Maps a remote Home shelf to the player UI's song shelves, dropping shelves with no songs. */
+/** Maps a remote Home shelf to the player UI, preserving every item (songs and collections) in order. */
 internal fun RemoteHomeSection.toHomeSection(): HomeSection? {
-    val tracks = items.mapNotNull { it.toTrack() }
-    if (tracks.isEmpty()) return null
+    if (items.isEmpty()) return null
     return HomeSection(
         title = title,
-        tracks = tracks,
+        tracks = items.mapNotNull { it.toTrack() },
         layout = HomeSectionLayout.CARDS,
+        remoteItems = items,
     )
 }

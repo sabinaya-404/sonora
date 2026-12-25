@@ -53,7 +53,7 @@ class RemoteTrackMappingTest {
     }
 
     @Test
-    fun mapsHomeShelfSongsToTracksAndDropsShelfWithoutSongs() {
+    fun mapsHomeShelfSongsToTracksAndPreservesAllItemsInOrder() {
         val songsOnly =
             RemoteHomeSection(
                 title = "Quick picks",
@@ -74,6 +74,11 @@ class RemoteTrackMappingTest {
 
         assertEquals("Quick picks", section?.title)
         assertEquals(listOf("yt:vid1", "yt:vid2"), section?.tracks?.map { it.id })
-        assertNull(albumsOnly.toHomeSection())
+        assertEquals(listOf("vid1", "MPREb_x", "vid2"), section?.remoteItems?.map { it.id })
+
+        val albumsSection = albumsOnly.toHomeSection()
+        assertEquals("New releases", albumsSection?.title)
+        assertEquals(emptyList<String>(), albumsSection?.tracks?.map { it.id })
+        assertEquals(listOf("MPREb_y"), albumsSection?.remoteItems?.map { it.id })
     }
 }

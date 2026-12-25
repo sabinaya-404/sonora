@@ -69,6 +69,8 @@ data class HomeSection(
     val title: String,
     val tracks: List<Track>,
     val layout: HomeSectionLayout,
+    /** Signed-in feed items in server order (songs, albums, playlists); empty for unsigned sections. */
+    val remoteItems: List<app.sonora.account.RemoteLibraryItem> = emptyList(),
 )
 
 private val HOME_MOOD_QUERIES = listOf(
