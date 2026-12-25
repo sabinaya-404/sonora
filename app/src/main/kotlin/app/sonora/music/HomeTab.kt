@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +34,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +75,7 @@ internal data class HomeFeedSection(
     val title: String,
     val tracks: List<Track>,
     val description: String? = null,
+    val key: String = title,
 )
 
 internal data class HomeFeed(
@@ -100,7 +103,7 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
     val sections = buildList {
         val recentTracks = recents.take(12)
         if (recentTracks.isNotEmpty()) {
-            add(HomeFeedSection(title = "Recently Played", tracks = recentTracks))
+            add(HomeFeedSection(title = "Recently Played", tracks = recentTracks, key = "recent"))
         }
         if (madeForYouSource != null) {
             add(
@@ -108,19 +111,27 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
                     title = "Made for You",
                     tracks = madeForYouSource.tracks.distinctBy { track -> track.id }.take(12),
                     description = "A little of what you love. A little of what's next.",
+                    key = "made-for-you",
                 ),
             )
         }
         homeSections
-            .filter { section -> section.title != madeForYouSource?.title }
-            .sortedBy { section -> if (section.title.startsWith(LISTENED_TO_PREFIX)) 0 else 1 }
-            .forEach { section ->
+            .mapIndexed { index, section -> index to section }
+            .filter { (_, section) -> section.title != madeForYouSource?.title }
+            .sortedBy { (_, section) -> if (section.title.startsWith(LISTENED_TO_PREFIX)) 0 else 1 }
+            .forEach { (index, section) ->
                 val title = if (section.title.startsWith(LISTENED_TO_PREFIX)) {
                     "More Like " + section.title.removePrefix(LISTENED_TO_PREFIX)
                 } else {
                     section.title
                 }
-                add(HomeFeedSection(title = title, tracks = section.tracks.distinctBy { track -> track.id }.take(12)))
+                add(
+                    HomeFeedSection(
+                        title = title,
+                        tracks = section.tracks.distinctBy { track -> track.id }.take(12),
+                        key = "home-$index-${section.title}",
+                    ),
+                )
             }
     }
     return HomeFeed(topPicks = topPicks, sections = sections)
@@ -265,6 +276,7 @@ private fun homePalette(): HomePalette = if (app.sonora.designsystem.LocalSonora
 internal fun HomeTab(
     uiState: PlaybackUiState,
     onRetryHome: () -> Unit,
+    onLoadMoreHome: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onProfileClick: () -> Unit,
     listState: LazyListState,
@@ -273,6 +285,22 @@ internal fun HomeTab(
     val palette = homePalette()
     val feed = remember(uiState.homeSections, uiState.recents, uiState.favorites, uiState.tracks) {
         buildHomeFeed(uiState)
+    }
+    val nearEnd by remember(listState) {
+        derivedStateOf {
+            val layout = listState.layoutInfo
+            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
+            layout.totalItemsCount > 0 && lastVisible >= layout.totalItemsCount - 3
+        }
+    }
+    val canLoadMore =
+        nearEnd &&
+            uiState.hasMoreHome &&
+            !uiState.isLoadingHome &&
+            !uiState.isLoadingMoreHome &&
+            uiState.homeErrorMessage == null
+    LaunchedEffect(canLoadMore) {
+        if (canLoadMore) onLoadMoreHome()
     }
 
     PullToRefreshBox(
@@ -320,7 +348,7 @@ internal fun HomeTab(
 
             itemsIndexed(
                 items = feed.sections,
-                key = { index, section -> "section-$index-${section.title}" },
+                key = { _, section -> section.key },
             ) { _, section ->
                 Box(modifier = feedItemEnter()) {
                     HomeMusicSection(
@@ -328,6 +356,30 @@ internal fun HomeTab(
                         palette = palette,
                         onPlayTrack = onPlayTrack,
                     )
+                }
+            }
+
+            if (uiState.isLoadingMoreHome) {
+                item(key = "home-loading-more") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 20.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = palette.primary,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Loading more",
+                            fontSize = 13.sp,
+                            color = palette.muted,
+                        )
+                    }
                 }
             }
 
@@ -343,7 +395,10 @@ internal fun HomeTab(
             if (!uiState.isLoadingHome && uiState.homeErrorMessage != null) {
                 item(key = "home-error") {
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        ErrorRow(message = uiState.homeErrorMessage, onRetry = onRetryHome)
+                        ErrorRow(
+                            message = uiState.homeErrorMessage,
+                            onRetry = if (uiState.homeErrorFromLoadMore) onLoadMoreHome else onRetryHome,
+                        )
                     }
                 }
             }

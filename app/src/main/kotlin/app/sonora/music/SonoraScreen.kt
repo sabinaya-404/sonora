@@ -198,6 +198,9 @@ fun SonoraApp(
         uiState.copy(
             homeSections = accountHomeSections,
             isLoadingHome = accountState.home.isLoading,
+            isLoadingMoreHome = accountState.home.isLoadingMore,
+            hasMoreHome = accountState.home.continuation != null,
+            homeErrorFromLoadMore = accountState.home.errorFromLoadMore,
             homeErrorMessage = accountState.home.errorMessage,
         )
     } else {
@@ -224,6 +227,7 @@ fun SonoraApp(
                 HomeTab(
                     uiState = homeUiState,
                     onRetryHome = if (signedIn) accountViewModel::refreshHome else viewModel::refreshHomeFeed,
+                    onLoadMoreHome = accountViewModel::loadMoreHome,
                     onPlayTrack = { track -> viewModel.playTrack(track) },
                     onProfileClick = { showAccountSheet = true },
                     listState = homeListState,

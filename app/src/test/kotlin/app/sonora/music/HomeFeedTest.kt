@@ -74,6 +74,29 @@ class HomeFeedTest {
     }
 
     @Test
+    fun appendedSectionsKeepExistingKeysWhenOrderShifts() {
+        val initial = PlaybackUiState(
+            homeSections = listOf(
+                HomeSection("Energize", listOf(track("e1")), HomeSectionLayout.CARDS),
+                HomeSection("Relax", listOf(track("r1")), HomeSectionLayout.CARDS),
+            ),
+        )
+        val relaxKeyBefore = buildHomeFeed(initial).sections.single { it.title == "Relax" }.key
+
+        val appended = initial.copy(
+            homeSections = initial.homeSections + listOf(
+                HomeSection("Because you listened to X", listOf(track("b1")), HomeSectionLayout.CARDS),
+                HomeSection("Relax", listOf(track("r2")), HomeSectionLayout.CARDS),
+            ),
+        )
+        val sections = buildHomeFeed(appended).sections
+
+        assertEquals(listOf("Made for You", "More Like X", "Relax", "Relax"), sections.map { it.title })
+        assertEquals(relaxKeyBefore, sections.first { it.title == "Relax" }.key)
+        assertEquals(sections.size, sections.map { it.key }.distinct().size)
+    }
+
+    @Test
     fun artworkBlendMapsSeedToCardColors() {
         val seed = ArtworkSeed(
             dominant = Color(0xFF204060),
