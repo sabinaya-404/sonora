@@ -52,6 +52,25 @@ class LibraryGroupingTest {
     }
 
     @Test
+    fun mergeLikedTracksKeepsLocalOrderAndDropsDuplicates() {
+        val local = listOf(
+            Track(id = "local:1", title = "Local One", artist = "A"),
+            Track(id = "yt:vid1", title = "Local Copy", artist = "A"),
+        )
+        val remote = listOf(
+            Track(id = "yt:vid1", title = "Remote Copy", artist = "A"),
+            Track(id = "yt:vid2", title = "Remote Two", artist = "B"),
+            Track(id = "yt:vid2", title = "Remote Duplicate", artist = "B"),
+        )
+
+        val merged = mergeLikedTracks(local, remote)
+
+        assertEquals(listOf("local:1", "yt:vid1", "yt:vid2"), merged.map { it.id })
+        assertEquals("Local One", merged.first().title)
+        assertEquals("Remote Two", merged.last().title)
+    }
+
+    @Test
     fun groupByAlbumKeepsSameNameAlbumsWithDifferentIdsSeparate() {
         val groups = groupTracksByAlbum(
             listOf(

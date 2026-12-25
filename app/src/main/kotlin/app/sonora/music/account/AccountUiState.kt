@@ -36,6 +36,7 @@ data class AccountUiState(
     val needsReconnect: Boolean = false,
     val connectSuccessCount: Int = 0,
     val playlists: RemoteListState = RemoteListState(),
+    val likedSongs: RemoteListState = RemoteListState(),
     val artists: RemoteListState = RemoteListState(),
     val albums: RemoteListState = RemoteListState(),
     val playlistDetail: RemotePlaylistState = RemotePlaylistState(),

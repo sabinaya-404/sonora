@@ -270,6 +270,8 @@ fun SonoraApp(
                     accountState = accountState,
                     onLoadRemotePlaylists = accountViewModel::loadPlaylists,
                     onLoadMoreRemotePlaylists = accountViewModel::loadMorePlaylists,
+                    onLoadRemoteLikedSongs = accountViewModel::loadLikedSongs,
+                    onLoadMoreRemoteLikedSongs = accountViewModel::loadMoreLikedSongs,
                     onLoadRemoteArtists = accountViewModel::loadArtists,
                     onLoadMoreRemoteArtists = accountViewModel::loadMoreArtists,
                     onLoadRemoteAlbums = accountViewModel::loadAlbums,

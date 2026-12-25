@@ -30,8 +30,10 @@ private const val MAX_PAGES_PER_SECTION = 10
 private enum class RemoteSection(
     val browseId: String,
     val skipFirstItem: Boolean,
+    val isPlaylist: Boolean = false,
 ) {
     PLAYLISTS(RemoteLibrary.LIKED_PLAYLISTS_BROWSE_ID, skipFirstItem = true),
+    LIKED_SONGS(RemoteLibrary.LIKED_SONGS_BROWSE_ID, skipFirstItem = false, isPlaylist = true),
     ARTISTS(RemoteLibrary.SUBSCRIBED_ARTISTS_BROWSE_ID, skipFirstItem = false),
     ALBUMS(RemoteLibrary.SUBSCRIBED_ALBUMS_BROWSE_ID, skipFirstItem = false),
 }
@@ -53,6 +55,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     private var restoreJob: Job? = null
     private var connectJob: Job? = null
     private var playlistsJob: Job? = null
+    private var likedSongsJob: Job? = null
     private var artistsJob: Job? = null
     private var albumsJob: Job? = null
     private var detailJob: Job? = null
@@ -144,6 +147,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                         needsReconnect = false,
                         connectSuccessCount = it.connectSuccessCount + 1,
                         playlists = RemoteListState(),
+                        likedSongs = RemoteListState(),
                         artists = RemoteListState(),
                         albums = RemoteListState(),
                         playlistDetail = RemotePlaylistState(),
@@ -206,6 +210,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                 isConnecting = false,
                 needsReconnect = true,
                 playlists = RemoteListState(),
+                likedSongs = RemoteListState(),
                 artists = RemoteListState(),
                 albums = RemoteListState(),
                 playlistDetail = RemotePlaylistState(),
@@ -219,6 +224,10 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
 
     fun loadMorePlaylists() = loadMoreSection(RemoteSection.PLAYLISTS)
 
+    fun loadLikedSongs(refresh: Boolean = false) = loadSection(RemoteSection.LIKED_SONGS, refresh)
+
+    fun loadMoreLikedSongs() = loadMoreSection(RemoteSection.LIKED_SONGS)
+
     fun loadArtists(refresh: Boolean = false) = loadSection(RemoteSection.ARTISTS, refresh)
 
     fun loadMoreArtists() = loadMoreSection(RemoteSection.ARTISTS)
@@ -230,6 +239,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     private fun listState(section: RemoteSection): RemoteListState =
         when (section) {
             RemoteSection.PLAYLISTS -> _uiState.value.playlists
+            RemoteSection.LIKED_SONGS -> _uiState.value.likedSongs
             RemoteSection.ARTISTS -> _uiState.value.artists
             RemoteSection.ALBUMS -> _uiState.value.albums
         }
@@ -241,6 +251,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { state ->
             when (section) {
                 RemoteSection.PLAYLISTS -> state.copy(playlists = transform(state.playlists))
+                RemoteSection.LIKED_SONGS -> state.copy(likedSongs = transform(state.likedSongs))
                 RemoteSection.ARTISTS -> state.copy(artists = transform(state.artists))
                 RemoteSection.ALBUMS -> state.copy(albums = transform(state.albums))
             }
@@ -250,6 +261,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     private fun sectionJob(section: RemoteSection): Job? =
         when (section) {
             RemoteSection.PLAYLISTS -> playlistsJob
+            RemoteSection.LIKED_SONGS -> likedSongsJob
             RemoteSection.ARTISTS -> artistsJob
             RemoteSection.ALBUMS -> albumsJob
         }
@@ -257,6 +269,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     private fun setSectionJob(section: RemoteSection, job: Job?) {
         when (section) {
             RemoteSection.PLAYLISTS -> playlistsJob = job
+            RemoteSection.LIKED_SONGS -> likedSongsJob = job
             RemoteSection.ARTISTS -> artistsJob = job
             RemoteSection.ALBUMS -> albumsJob = job
         }
@@ -284,10 +297,14 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
         val job = scope.launch {
             try {
                 val page =
-                    repository.browseListPage(
-                        browseId = section.browseId,
-                        skipFirstItem = section.skipFirstItem,
-                    )
+                    if (section.isPlaylist) {
+                        repository.browsePlaylistPage(browseId = section.browseId)
+                    } else {
+                        repository.browseListPage(
+                            browseId = section.browseId,
+                            skipFirstItem = section.skipFirstItem,
+                        )
+                    }
                 if (generation != token) return@launch
                 val items = section.displayItems(page.items)
                 updateList(section) {
@@ -341,11 +358,18 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
         val job = scope.launch {
             try {
                 val page =
-                    repository.browseListPage(
-                        browseId = section.browseId,
-                        continuation = continuation,
-                        skipFirstItem = false,
-                    )
+                    if (section.isPlaylist) {
+                        repository.browsePlaylistPage(
+                            browseId = section.browseId,
+                            continuation = continuation,
+                        )
+                    } else {
+                        repository.browseListPage(
+                            browseId = section.browseId,
+                            continuation = continuation,
+                            skipFirstItem = false,
+                        )
+                    }
                 if (generation != token) return@launch
                 val newItems = section.displayItems(page.items)
                 updateList(section) { latest ->
@@ -393,7 +417,12 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun RemoteSection.displayItems(items: List<RemoteLibraryItem>): List<RemoteLibraryItem> =
-        if (this == RemoteSection.PLAYLISTS) RemoteLibrary.visiblePlaylists(items) else items
+        when (this) {
+            RemoteSection.PLAYLISTS -> RemoteLibrary.visiblePlaylists(items)
+            RemoteSection.LIKED_SONGS ->
+                items.filter { item -> item.kind == RemoteItemKind.SONG && item.id.isNotBlank() }
+            else -> items
+        }
 
     private fun mergeUnique(
         existing: List<RemoteLibraryItem>,

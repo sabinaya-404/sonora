@@ -34,6 +34,7 @@ data class RemotePage(
 /** Library browse ids and playlist id rules shared by the account library UI and tests. */
 object RemoteLibrary {
     const val LIKED_PLAYLISTS_BROWSE_ID = "FEmusic_liked_playlists"
+    const val LIKED_SONGS_BROWSE_ID = "VLLM"
     const val SUBSCRIBED_ARTISTS_BROWSE_ID = "FEmusic_library_corpus_artists"
     const val SUBSCRIBED_ALBUMS_BROWSE_ID = "FEmusic_liked_albums"
 

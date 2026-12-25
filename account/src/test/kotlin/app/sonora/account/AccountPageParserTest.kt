@@ -301,6 +301,11 @@ class AccountPageParserTest {
         assertEquals("VLPLabc123", RemoteLibrary.playlistBrowseId(unprefixedBrowse))
     }
 
+    @Test
+    fun likedSongsUsesLikedMusicBrowseId() {
+        assertEquals("VLLM", RemoteLibrary.LIKED_SONGS_BROWSE_ID)
+    }
+
     private val playlistPage =
         """
         {
