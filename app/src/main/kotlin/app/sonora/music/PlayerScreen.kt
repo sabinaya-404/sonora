@@ -425,7 +425,37 @@ internal fun FullPlayerScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
-                        Spacer(Modifier.fillMaxSize())
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            val artworkUri = track.artworkUri
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 24.dp, vertical = 8.dp)
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Color.White.copy(alpha = 0.08f)),
+                            ) {
+                                when {
+                                    artworkUri != null && artworkUri.startsWith("http") -> AsyncImage(
+                                        model = upscaleArtworkUrl(artworkUri),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    artwork != null -> Image(
+                                        bitmap = artwork.asImageBitmap(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    artworkUri != null -> AsyncImage(
+                                        model = artworkUri,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
