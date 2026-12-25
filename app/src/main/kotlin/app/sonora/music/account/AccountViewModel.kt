@@ -265,6 +265,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
             scope.launch {
                 try {
                     val pending = pendingLikesStore.pendingFor(accountKey)
+                    var drainedAny = false
                     for (entry in pending) {
                         if (generation != token) return@launch
                         repository.setVideoLiked(
@@ -274,7 +275,9 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                         )
                         if (generation != token) return@launch
                         pendingLikesStore.remove(entry.accountKey, entry.videoId)
+                        drainedAny = true
                     }
+                    if (drainedAny && generation == token) loadLikedSongs(refresh = true)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: AccountError) {

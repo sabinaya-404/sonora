@@ -28,6 +28,21 @@ internal fun toggleFavoriteEntry(
         listOf(RecentEntry(track = track, playedAtMs = nowMs)) + entries
     }
 
+/** Sets local favorite presence deterministically (for tracks liked only remotely). */
+internal fun setFavoriteEntry(
+    entries: List<RecentEntry>,
+    track: Track,
+    liked: Boolean,
+    nowMs: Long,
+): List<RecentEntry> {
+    val present = entries.any { existing -> existing.track.id == track.id }
+    return when {
+        liked && !present -> listOf(RecentEntry(track = track, playedAtMs = nowMs)) + entries
+        !liked && present -> entries.filter { existing -> existing.track.id != track.id }
+        else -> entries
+    }
+}
+
 class FavoritesStore(context: Context) {
     private val dataStore = context.applicationContext.favoritesDataStore
 
@@ -40,6 +55,14 @@ class FavoritesStore(context: Context) {
         dataStore.edit { preferences ->
             val entries = RecentTracksCodec.decode(preferences[FAVORITES_KEY].orEmpty())
             val updated = toggleFavoriteEntry(entries, track, System.currentTimeMillis())
+            preferences[FAVORITES_KEY] = RecentTracksCodec.encode(updated)
+        }
+    }
+
+    suspend fun set(track: Track, liked: Boolean) {
+        dataStore.edit { preferences ->
+            val entries = RecentTracksCodec.decode(preferences[FAVORITES_KEY].orEmpty())
+            val updated = setFavoriteEntry(entries, track, liked, System.currentTimeMillis())
             preferences[FAVORITES_KEY] = RecentTracksCodec.encode(updated)
         }
     }

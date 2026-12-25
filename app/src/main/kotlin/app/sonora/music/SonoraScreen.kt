@@ -96,6 +96,7 @@ import app.sonora.model.Track
 import app.sonora.music.account.AccountLoginScreen
 import app.sonora.music.account.AccountViewModel
 import app.sonora.music.account.toHomeSection
+import app.sonora.music.account.toTrack
 import app.sonora.music.media.AudioPermissions
 import app.sonora.music.playback.PlaybackUiState
 import app.sonora.music.playback.PlaybackViewModel
@@ -155,7 +156,10 @@ fun SonoraApp(
     }
 
     LaunchedEffect(accountState.session) {
-        if (accountState.session != null) accountViewModel.loadHome()
+        if (accountState.session != null) {
+            accountViewModel.loadHome()
+            accountViewModel.loadLikedSongs()
+        }
     }
 
     BackHandler(enabled = showFullPlayer) { showFullPlayer = false }
@@ -180,6 +184,13 @@ fun SonoraApp(
     val searchListState = rememberLazyListState()
 
     val signedIn = accountState.session != null
+    val remoteLikedIds = remember(accountState.likedSongs.items, signedIn) {
+        if (signedIn) {
+            accountState.likedSongs.items.mapNotNull { item -> item.toTrack()?.id }.toSet()
+        } else {
+            emptySet()
+        }
+    }
     val accountHomeSections = remember(accountState.home.sections) {
         accountState.home.sections.mapNotNull { section -> section.toHomeSection() }
     }
@@ -356,11 +367,14 @@ fun SonoraApp(
                         isBuffering = uiState.isBuffering,
                         errorMessage = uiState.errorMessage,
                         audioInfo = uiState.audioInfo,
-                        isFavorite = uiState.favorites.any { favorite -> favorite.id == track.id },
+                        isFavorite =
+                            uiState.favorites.any { favorite -> favorite.id == track.id } ||
+                                track.id in remoteLikedIds,
                         onToggleFavorite = {
                             val nowLiked =
-                                uiState.favorites.none { favorite -> favorite.id == track.id }
-                            viewModel.toggleFavorite(track)
+                                uiState.favorites.none { favorite -> favorite.id == track.id } &&
+                                    track.id !in remoteLikedIds
+                            viewModel.setFavorite(track, nowLiked)
                             accountViewModel.setTrackLiked(track, nowLiked)
                         },
                         isShuffleEnabled = uiState.isShuffleEnabled,

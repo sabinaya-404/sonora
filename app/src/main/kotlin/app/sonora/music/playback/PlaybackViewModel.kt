@@ -667,6 +667,10 @@ class PlaybackViewModel(
         viewModelScope.launch { favoritesStore.toggle(track) }
     }
 
+    fun setFavorite(track: Track, liked: Boolean) {
+        viewModelScope.launch { favoritesStore.set(track, liked) }
+    }
+
     fun loadLyrics(track: Track) {
         val state = _uiState.value
         if (state.lyricsTrackId == track.id && (state.isLoadingLyrics || state.lyricsLines.isNotEmpty())) {
