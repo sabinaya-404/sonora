@@ -65,6 +65,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,6 +73,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import app.sonora.music.backdrop.backdrops.layerBackdrop
+import app.sonora.music.backdrop.backdrops.rememberLayerBackdrop
+import app.sonora.music.playback.GlassMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -209,6 +213,7 @@ fun SonoraApp(
     } else {
         uiState
     }
+    val glassBackdrop = rememberLayerBackdrop()
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         val tabContentPadding = PaddingValues(
@@ -216,7 +221,11 @@ fun SonoraApp(
             bottom = innerPadding.calculateBottomPadding() +
                 if (currentTrack != null) 160.dp else 88.dp,
         )
-        Box(modifier = Modifier.fillMaxSize()) {
+        CompositionLocalProvider(
+            LocalGlassMode provides uiState.glassMode,
+            LocalAppBackdrop provides glassBackdrop,
+        ) {
+        Box(modifier = Modifier.fillMaxSize().layerBackdrop(glassBackdrop)) {
             if (!showFullPlayer) {
             AnimatedContent(
                 targetState = selectedTab,
@@ -506,6 +515,7 @@ fun SonoraApp(
                 }
             }
         }
+        }
     }
 }
 
@@ -521,6 +531,8 @@ private fun BottomBar(
     onSelect: (Int) -> Unit,
 ) {
     val navbar = navbarColors()
+    val glassMode = LocalGlassMode.current
+    val barShape = RoundedCornerShape(percent = 50)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -539,66 +551,73 @@ private fun BottomBar(
                 slideOutVertically(animationSpec = tween(durationMillis = 120), targetOffsetY = { it / 2 }),
         ) {
             track?.let { playing ->
-                Surface(
-                    shape = CircleShape,
-                    color = miniPlayerSurfaceColor(),
-                    border = BorderStroke(0.5.dp, miniPlayerBorderColor()),
-                    shadowElevation = if (navbar.isDark) 8.dp else 3.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    MiniPlayerRow(
-                        track = playing,
-                        artwork = artwork,
-                        isPlaying = isPlaying,
-                        onOpen = onOpen,
-                        onToggle = onToggle,
-                        onNext = onNext,
-                    )
+                val miniModifier = if (glassMode == GlassMode.OFF) {
+                    Modifier.fillMaxWidth()
+                } else {
+                    Modifier.fillMaxWidth().sonoraGlass(barShape, miniPlayerSurfaceColor())
+                }
+                if (glassMode == GlassMode.OFF) {
+                    Surface(
+                        shape = barShape,
+                        color = miniPlayerSurfaceColor(),
+                        border = BorderStroke(0.5.dp, miniPlayerBorderColor()),
+                        shadowElevation = if (navbar.isDark) 8.dp else 3.dp,
+                        modifier = miniModifier,
+                    ) {
+                        MiniPlayerRow(
+                            track = playing,
+                            artwork = artwork,
+                            isPlaying = isPlaying,
+                            onOpen = onOpen,
+                            onToggle = onToggle,
+                            onNext = onNext,
+                        )
+                    }
+                } else {
+                    Box(modifier = miniModifier) {
+                        MiniPlayerRow(
+                            track = playing,
+                            artwork = artwork,
+                            isPlaying = isPlaying,
+                            onOpen = onOpen,
+                            onToggle = onToggle,
+                            onNext = onNext,
+                        )
+                    }
                 }
             }
         }
-        Surface(
-            shape = CircleShape,
-            color = navbar.bar.copy(alpha = 0.92f),
-            border = BorderStroke(
-                0.5.dp,
-                navbar.border,
-            ),
-            shadowElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-        Row(modifier = Modifier.fillMaxWidth().padding(5.dp)) {
-            TabBarItem(
-                selected = selectedTab == TAB_HOME,
-                label = "Home",
-                onClick = { onSelect(TAB_HOME) },
-                modifier = Modifier.weight(1f),
-            ) { color, _ -> FilledHomeGlyph(color, Modifier.size(26.dp)) }
-            TabBarItem(
-                selected = selectedTab == TAB_NEW,
-                label = if (navbar.isDark) "Explore" else "New",
-                onClick = { onSelect(TAB_NEW) },
-                modifier = Modifier.weight(1f),
-            ) { color, _ -> GridGlyph(color, Modifier.size(26.dp)) }
-            TabBarItem(
-                selected = selectedTab == TAB_RADIO,
-                label = "Radio",
-                onClick = { onSelect(TAB_RADIO) },
-                modifier = Modifier.weight(1f),
-            ) { color, _ -> RadioGlyph(color, Modifier.size(26.dp)) }
-            TabBarItem(
-                selected = selectedTab == TAB_LIBRARY,
-                label = "Library",
-                onClick = { onSelect(TAB_LIBRARY) },
-                modifier = Modifier.weight(1f),
-            ) { color, cutout -> LibraryBagGlyph(color, cutout, Modifier.size(26.dp)) }
-            TabBarItem(
-                selected = selectedTab == TAB_SEARCH,
-                label = "Search",
-                onClick = { onSelect(TAB_SEARCH) },
-                modifier = Modifier.weight(1f),
-            ) { color, _ -> SearchGlyph(color, Modifier.size(26.dp)) }
+        val navModifier = if (glassMode == GlassMode.OFF) {
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier.fillMaxWidth().sonoraGlass(barShape, navbar.bar.copy(alpha = 0.92f))
         }
+        if (glassMode == GlassMode.OFF) {
+            Surface(
+                shape = barShape,
+                color = navbar.bar.copy(alpha = 0.92f),
+                border = BorderStroke(0.5.dp, navbar.border),
+                shadowElevation = 8.dp,
+                modifier = navModifier,
+            ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(5.dp)) {
+                    TabBarItem(selected = selectedTab == TAB_HOME, label = "Home", onClick = { onSelect(TAB_HOME) }, modifier = Modifier.weight(1f)) { color, _ -> FilledHomeGlyph(color, Modifier.size(26.dp)) }
+                    TabBarItem(selected = selectedTab == TAB_NEW, label = if (navbar.isDark) "Explore" else "New", onClick = { onSelect(TAB_NEW) }, modifier = Modifier.weight(1f)) { color, _ -> GridGlyph(color, Modifier.size(26.dp)) }
+                    TabBarItem(selected = selectedTab == TAB_RADIO, label = "Radio", onClick = { onSelect(TAB_RADIO) }, modifier = Modifier.weight(1f)) { color, _ -> RadioGlyph(color, Modifier.size(26.dp)) }
+                    TabBarItem(selected = selectedTab == TAB_LIBRARY, label = "Library", onClick = { onSelect(TAB_LIBRARY) }, modifier = Modifier.weight(1f)) { color, cutout -> LibraryBagGlyph(color, cutout, Modifier.size(26.dp)) }
+                    TabBarItem(selected = selectedTab == TAB_SEARCH, label = "Search", onClick = { onSelect(TAB_SEARCH) }, modifier = Modifier.weight(1f)) { color, _ -> SearchGlyph(color, Modifier.size(26.dp)) }
+                }
+            }
+        } else {
+            Box(modifier = navModifier) {
+                Row(modifier = Modifier.fillMaxWidth().padding(5.dp)) {
+                    TabBarItem(selected = selectedTab == TAB_HOME, label = "Home", onClick = { onSelect(TAB_HOME) }, modifier = Modifier.weight(1f)) { color, _ -> FilledHomeGlyph(color, Modifier.size(26.dp)) }
+                    TabBarItem(selected = selectedTab == TAB_NEW, label = if (navbar.isDark) "Explore" else "New", onClick = { onSelect(TAB_NEW) }, modifier = Modifier.weight(1f)) { color, _ -> GridGlyph(color, Modifier.size(26.dp)) }
+                    TabBarItem(selected = selectedTab == TAB_RADIO, label = "Radio", onClick = { onSelect(TAB_RADIO) }, modifier = Modifier.weight(1f)) { color, _ -> RadioGlyph(color, Modifier.size(26.dp)) }
+                    TabBarItem(selected = selectedTab == TAB_LIBRARY, label = "Library", onClick = { onSelect(TAB_LIBRARY) }, modifier = Modifier.weight(1f)) { color, cutout -> LibraryBagGlyph(color, cutout, Modifier.size(26.dp)) }
+                    TabBarItem(selected = selectedTab == TAB_SEARCH, label = "Search", onClick = { onSelect(TAB_SEARCH) }, modifier = Modifier.weight(1f)) { color, _ -> SearchGlyph(color, Modifier.size(26.dp)) }
+                }
+            }
         }
     }
 }
