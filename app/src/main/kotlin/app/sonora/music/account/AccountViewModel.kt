@@ -13,6 +13,7 @@ import app.sonora.account.RemoteItemKind
 import app.sonora.account.RemoteLibrary
 import app.sonora.account.RemoteLibraryItem
 import app.sonora.account.RemotePage
+import app.sonora.model.Track
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,7 @@ private enum class RemoteSection(
 class AccountViewModel(application: Application) : AndroidViewModel(application) {
     private val store = AccountSessionStore(application)
     private val repository = AccountRepository(store, InnerTubeAccountClient())
+    private val pendingLikesStore = PendingLikesStore(application)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _uiState = MutableStateFlow(AccountUiState())
@@ -60,6 +62,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     private var artistsJob: Job? = null
     private var albumsJob: Job? = null
     private var detailJob: Job? = null
+    private var pendingLikesJob: Job? = null
 
     init {
         restoreJob = scope.launch {
@@ -85,6 +88,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
             if (restored != null) {
                 generation++
                 _uiState.update { it.copy(session = restored, needsReconnect = false) }
+                flushPendingLikes()
             } else {
                 _uiState.update { it.copy(session = null, needsReconnect = true) }
             }
@@ -156,6 +160,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
                 if (clearWeb) clearWebSignInData()
+                flushPendingLikes()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: AccountError) {
@@ -204,6 +209,8 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun expireSession() {
+        pendingLikesJob?.cancel()
+        pendingLikesJob = null
         cancelRemoteJobs()
         generation++
         _uiState.update {
@@ -219,6 +226,63 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                 playlistDetail = RemotePlaylistState(),
             )
         }
+    }
+
+    // Liked-songs sync (Phase 3b): local favorites stay authoritative; remote writes
+    // go through the pending ledger, tied to the account that queued them.
+
+    /**
+     * Records a favorite toggle for remote sync. Only `yt:` tracks with a connected
+     * account that has a stable [AccountSession.syncKey] create ledger entries;
+     * everything else stays local-only. The write itself never blocks the toggle.
+     */
+    fun setTrackLiked(track: Track, liked: Boolean) {
+        val videoId = track.id.removePrefix("yt:").takeIf { track.id.startsWith("yt:") } ?: return
+        if (videoId.isBlank()) return
+        val accountKey = _uiState.value.session?.syncKey() ?: return
+        pendingLikesJob?.cancel()
+        pendingLikesJob =
+            scope.launch {
+                try {
+                    pendingLikesStore.enqueue(accountKey, videoId, liked)
+                    flushPendingLikes()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // Best effort: the entry stays queued for the next flush.
+                }
+            }
+    }
+
+    /** Drains this account's pending likes. Failures stay queued; auth failures expire the session. */
+    fun flushPendingLikes() {
+        val accountKey = _uiState.value.session?.syncKey() ?: return
+        if (pendingLikesJob?.isActive == true) return
+        val token = generation
+        pendingLikesJob =
+            scope.launch {
+                try {
+                    val pending = pendingLikesStore.pendingFor(accountKey)
+                    for (entry in pending) {
+                        if (generation != token) return@launch
+                        repository.setVideoLiked(
+                            entry.videoId,
+                            entry.liked,
+                            expectedAccountKey = accountKey,
+                        )
+                        if (generation != token) return@launch
+                        pendingLikesStore.remove(entry.accountKey, entry.videoId)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: AccountError) {
+                    if (generation != token) return@launch
+                    if (error.isExpiredSession()) expireSession()
+                    // Network/HTTP/invalid failures keep their entries queued.
+                } catch (_: Exception) {
+                    // Keep entries queued for a later flush.
+                }
+            }
     }
 
     // Personalized Home
@@ -343,6 +407,8 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun cancelRemoteJobs() {
+        pendingLikesJob?.cancel()
+        pendingLikesJob = null
         RemoteSection.entries.forEach(::cancelSection)
         homeJob?.cancel()
         homeJob = null

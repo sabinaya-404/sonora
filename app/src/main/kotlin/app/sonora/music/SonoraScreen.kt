@@ -357,7 +357,12 @@ fun SonoraApp(
                         errorMessage = uiState.errorMessage,
                         audioInfo = uiState.audioInfo,
                         isFavorite = uiState.favorites.any { favorite -> favorite.id == track.id },
-                        onToggleFavorite = { viewModel.toggleFavorite(track) },
+                        onToggleFavorite = {
+                            val nowLiked =
+                                uiState.favorites.none { favorite -> favorite.id == track.id }
+                            viewModel.toggleFavorite(track)
+                            accountViewModel.setTrackLiked(track, nowLiked)
+                        },
                         isShuffleEnabled = uiState.isShuffleEnabled,
                         repeatMode = uiState.repeatMode,
                         positionFlow = viewModel.positionMs,
