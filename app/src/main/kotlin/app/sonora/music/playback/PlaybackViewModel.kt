@@ -48,6 +48,7 @@ import kotlinx.coroutines.withContext
 enum class HomeSectionLayout {
     CARDS,
     ROWS,
+    COLUMNS,
 }
 
 data class LyricLine(

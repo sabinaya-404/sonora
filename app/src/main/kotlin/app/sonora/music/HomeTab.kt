@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import app.sonora.model.Track
+import app.sonora.music.playback.HomeSectionLayout
 import app.sonora.music.playback.PlaybackUiState
 import coil.Coil
 import coil.request.ImageRequest
@@ -76,7 +77,12 @@ internal data class HomeFeedSection(
     val tracks: List<Track>,
     val description: String? = null,
     val key: String = title,
+    val layout: HomeSectionLayout = HomeSectionLayout.CARDS,
 )
+
+/** Splits tracks into swipeable columns of [rowsPerColumn] rows (YouTube Music Home pattern). */
+internal fun trackColumns(tracks: List<Track>, rowsPerColumn: Int = 5): List<List<Track>> =
+    tracks.chunked(rowsPerColumn)
 
 internal data class HomeFeed(
     val topPicks: List<Track>,
@@ -101,9 +107,16 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
         ?: homeSections.firstOrNull()
 
     val sections = buildList {
-        val recentTracks = recents.take(12)
+        val recentTracks = recents.take(20)
         if (recentTracks.isNotEmpty()) {
-            add(HomeFeedSection(title = "Recently Played", tracks = recentTracks, key = "recent"))
+            add(
+                HomeFeedSection(
+                    title = "Recents",
+                    tracks = recentTracks,
+                    key = "recent",
+                    layout = HomeSectionLayout.COLUMNS,
+                ),
+            )
         }
         if (madeForYouSource != null) {
             add(
@@ -130,6 +143,7 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
                         title = title,
                         tracks = section.tracks.distinctBy { track -> track.id }.take(12),
                         key = "home-$index-${section.title}",
+                        layout = section.layout,
                     ),
                 )
             }
@@ -639,6 +653,8 @@ private fun HomeMusicSection(
 ) {
     val rowState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val columns = trackColumns(section.tracks)
+    val itemCount = if (section.layout == HomeSectionLayout.COLUMNS) columns.size else section.tracks.size
 
     Column(
         modifier = Modifier
@@ -671,7 +687,7 @@ private fun HomeMusicSection(
                         scope.launch {
                             val current = rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
                             val next = current + 1
-                            if (next in section.tracks.indices) {
+                            if (next in 0 until itemCount) {
                                 rowState.animateScrollToItem(next)
                             }
                         }
@@ -691,21 +707,92 @@ private fun HomeMusicSection(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             )
         }
-        LazyRow(
-            state = rowState,
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            itemsIndexed(
-                items = section.tracks,
-                key = { _, track -> track.id },
-            ) { _, track ->
-                AlbumCard(
-                    track = track,
-                    palette = palette,
-                    onClick = { onPlayTrack(track) },
-                )
+        if (section.layout == HomeSectionLayout.COLUMNS) {
+            LazyRow(
+                state = rowState,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                itemsIndexed(
+                    items = columns,
+                    key = { index, column -> "column-$index-${column.firstOrNull()?.id.orEmpty()}" },
+                ) { _, column ->
+                    Column(modifier = Modifier.width(300.dp)) {
+                        column.forEachIndexed { rowIndex, track ->
+                            TrackListRow(
+                                track = track,
+                                palette = palette,
+                                onClick = { onPlayTrack(track) },
+                                modifier = Modifier.padding(top = if (rowIndex == 0) 0.dp else 8.dp),
+                            )
+                        }
+                    }
+                }
             }
+        } else {
+            LazyRow(
+                state = rowState,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                itemsIndexed(
+                    items = section.tracks,
+                    key = { _, track -> track.id },
+                ) { _, track ->
+                    AlbumCard(
+                        track = track,
+                        palette = palette,
+                        onClick = { onPlayTrack(track) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackListRow(
+    track: Track,
+    palette: HomePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "${track.title} by ${track.artist}" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TrackArtwork(
+            artworkUri = track.artworkUri,
+            artworkBitmap = null,
+            modifier = Modifier.size(48.dp),
+            cornerRadiusDp = 6,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
+        ) {
+            Text(
+                text = track.title,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+                color = palette.foreground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = track.artist,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                color = palette.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

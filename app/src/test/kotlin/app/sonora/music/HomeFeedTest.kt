@@ -36,7 +36,7 @@ class HomeFeedTest {
 
         assertEquals(listOf("t1", "t2"), feed.topPicks.map { it.id })
         assertEquals(
-            listOf("Recently Played", "Made for You", "More Like The Weeknd", "Trending songs", "Relax"),
+            listOf("Recents", "Made for You", "More Like The Weeknd", "Trending songs", "Relax"),
             feed.sections.map { it.title },
         )
         assertEquals(listOf("rec1", "rec2"), feed.sections.first().tracks.map { it.id })
@@ -56,7 +56,23 @@ class HomeFeedTest {
         val feed = buildHomeFeed(state)
 
         assertEquals(listOf("rec1", "fav1"), feed.topPicks.map { it.id })
-        assertEquals(listOf("Recently Played"), feed.sections.map { it.title })
+        assertEquals(listOf("Recents"), feed.sections.map { it.title })
+    }
+
+    @Test
+    fun recentsUseTrackColumnsCappedAt20() {
+        val state = PlaybackUiState(recents = (1..25).map { track("rec$it") })
+
+        val feed = buildHomeFeed(state)
+        val recents = feed.sections.single()
+
+        assertEquals("Recents", recents.title)
+        assertEquals(HomeSectionLayout.COLUMNS, recents.layout)
+        assertEquals(20, recents.tracks.size)
+        assertEquals(
+            listOf(5, 5, 2),
+            trackColumns((1..12).map { track("t$it") }).map { column -> column.size },
+        )
     }
 
     @Test
