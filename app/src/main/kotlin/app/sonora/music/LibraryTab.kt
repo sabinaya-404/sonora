@@ -68,16 +68,17 @@ private const val SECTION_PLAYLISTS = "playlists"
 private const val SECTION_LIKED = "liked"
 private const val SECTION_PLAYLIST_DETAIL = "playlist_detail"
 private const val SECTION_DOWNLOADS = "downloads"
+private const val SECTION_LOCAL_FILES = "local_files"
 private const val SECTION_ARTIST_DETAIL = "artist_detail"
 private const val SECTION_ALBUM_DETAIL = "album_detail"
 private const val SECTION_REMOTE_PLAYLISTS = "remote_playlists"
 private const val SECTION_REMOTE_ARTISTS = "remote_artists"
-private const val SECTION_REMOTE_ALBUMS = "remote_albums"
+private const val SECTION_REMOTE_ALBUM_DETAIL = "remote_album_detail"
 private const val SECTION_REMOTE_PLAYLIST_DETAIL = "remote_playlist_detail"
 
 private val REMOTE_SECTIONS = setOf(
     SECTION_REMOTE_ARTISTS,
-    SECTION_REMOTE_ALBUMS,
+    SECTION_REMOTE_ALBUM_DETAIL,
     SECTION_REMOTE_PLAYLIST_DETAIL,
 )
 
@@ -168,10 +169,14 @@ internal fun LibraryTab(
     fun goBack() {
         section = when (section) {
             SECTION_ARTIST_DETAIL -> SECTION_ARTISTS
+            SECTION_ARTISTS -> SECTION_LOCAL_FILES
             SECTION_ALBUM_DETAIL -> SECTION_ALBUMS
+            SECTION_ALBUMS -> SECTION_LOCAL_FILES
+            SECTION_SONGS -> SECTION_LOCAL_FILES
+            SECTION_LOCAL_FILES -> SECTION_GROUPS
             SECTION_PLAYLIST_DETAIL -> SECTION_PLAYLISTS
             SECTION_REMOTE_PLAYLIST_DETAIL -> SECTION_PLAYLISTS
-            SECTION_REMOTE_ARTISTS, SECTION_REMOTE_ALBUMS -> SECTION_GROUPS
+            SECTION_REMOTE_ARTISTS, SECTION_REMOTE_ALBUM_DETAIL -> SECTION_GROUPS
             else -> SECTION_GROUPS
         }
         if (section == SECTION_GROUPS) {
@@ -186,10 +191,10 @@ internal fun LibraryTab(
     LaunchedEffect(section, hasRemoteAccount) {
         if (!hasRemoteAccount) return@LaunchedEffect
         when (section) {
+            SECTION_GROUPS -> onLoadRemoteAlbums(false)
             SECTION_PLAYLISTS -> onLoadRemotePlaylists(false)
             SECTION_LIKED -> onLoadRemoteLikedSongs(false)
             SECTION_REMOTE_ARTISTS -> onLoadRemoteArtists(false)
-            SECTION_REMOTE_ALBUMS -> onLoadRemoteAlbums(false)
         }
     }
 
@@ -228,13 +233,13 @@ internal fun LibraryTab(
                     SECTION_PLAYLISTS -> "Playlists"
                     SECTION_LIKED -> "Liked Songs"
                     SECTION_DOWNLOADS -> "Downloads"
+                    SECTION_LOCAL_FILES -> "Local Files"
                     SECTION_PLAYLIST_DETAIL -> sectionTitle.ifBlank { sectionKey }
                     SECTION_ARTIST_DETAIL -> sectionKey
                     SECTION_ALBUM_DETAIL -> sectionTitle.ifBlank { sectionKey }
                     SECTION_REMOTE_PLAYLISTS -> "Account playlists"
                     SECTION_REMOTE_ARTISTS -> "Subscribed artists"
-                    SECTION_REMOTE_ALBUMS -> "Subscribed albums"
-                    SECTION_REMOTE_PLAYLIST_DETAIL ->
+                    SECTION_REMOTE_PLAYLIST_DETAIL, SECTION_REMOTE_ALBUM_DETAIL ->
                         accountState.playlistDetail.title.ifBlank { sectionTitle.ifBlank { "Playlist" } }
                     else -> "Library"
                 },
@@ -244,7 +249,7 @@ internal fun LibraryTab(
             )
         }
 
-        if (section == SECTION_GROUPS || section == SECTION_SONGS) {
+        if (section == SECTION_GROUPS || section == SECTION_LOCAL_FILES || section == SECTION_SONGS) {
             item {
                 LibrarySearchField(
                     query = query,
@@ -284,22 +289,7 @@ internal fun LibraryTab(
                                 artworkUri = item.thumbnailUrl,
                             )
                         }
-                    SECTION_REMOTE_ALBUMS ->
-                        remoteListContent(
-                            state = accountState.albums,
-                            emptyText = "No subscribed albums yet.",
-                            onRefresh = { onLoadRemoteAlbums(true) },
-                            onLoadMore = onLoadMoreRemoteAlbums,
-                        ) { item ->
-                            RemoteReadOnlyRow(
-                                title = item.title,
-                                subtitle = item.subtitle?.takeIf(String::isNotBlank)
-                                    ?: item.artists.joinToString(", ").takeIf(String::isNotBlank)
-                                    ?: "Album",
-                                artworkUri = item.thumbnailUrl,
-                            )
-                        }
-                    SECTION_REMOTE_PLAYLIST_DETAIL ->
+                    SECTION_REMOTE_PLAYLIST_DETAIL, SECTION_REMOTE_ALBUM_DETAIL ->
                         remotePlaylistDetailContent(
                             detail = accountState.playlistDetail,
                             onRefresh = onRefreshRemotePlaylist,
@@ -493,21 +483,9 @@ internal fun LibraryTab(
                         ) { color -> DownloadGlyph(color) }
                         LibraryDivider()
                         LibraryGroupRow(
-                            label = "Artists",
-                            count = artists.size,
-                            onClick = { section = SECTION_ARTISTS },
-                        ) { color -> PersonGlyph(color) }
-                        LibraryDivider()
-                        LibraryGroupRow(
-                            label = "Albums",
-                            count = albums.size,
-                            onClick = { section = SECTION_ALBUMS },
-                        ) { color -> AlbumGlyph(color) }
-                        LibraryDivider()
-                        LibraryGroupRow(
-                            label = "Songs",
+                            label = "Local Files",
                             count = tracks.size,
-                            onClick = { section = SECTION_SONGS },
+                            onClick = { section = SECTION_LOCAL_FILES },
                         ) { color -> NoteGlyph(color) }
                     }
                 }
@@ -538,19 +516,11 @@ internal fun LibraryTab(
                                     },
                                     onClick = { section = SECTION_REMOTE_ARTISTS },
                                 ) { color -> PersonGlyph(color) }
-                                LibraryDivider()
-                                LibraryGroupRow(
-                                    label = "Subscribed albums",
-                                    count = accountState.albums.items.size.takeIf {
-                                        accountState.albums.hasLoaded
-                                    },
-                                    onClick = { section = SECTION_REMOTE_ALBUMS },
-                                ) { color -> AlbumGlyph(color) }
                             }
                         }
                     }
                 }
-                if (!uiState.isLoading && uiState.errorMessage == null && tracks.isEmpty()) {
+                if (!hasRemoteAccount && !uiState.isLoading && uiState.errorMessage == null && tracks.isEmpty()) {
                     item {
                         Text(
                             text = if (query.isBlank()) {
@@ -564,32 +534,94 @@ internal fun LibraryTab(
                         )
                     }
                 }
-                if (albums.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = "Albums",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
-                        )
+                if (hasRemoteAccount) {
+                    val remoteAlbums = accountState.albums
+                    val albumsPending =
+                        !remoteAlbums.hasLoaded && remoteAlbums.errorMessage == null
+                    val remoteAlbumItems =
+                        remoteAlbums.items.filter { item ->
+                            item.kind == RemoteItemKind.ALBUM && item.id.isNotBlank()
+                        }
+                    item(key = "remote-albums-header") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 20.dp, bottom = 4.dp),
+                        ) {
+                            Text(
+                                text = "Albums",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = { onLoadRemoteAlbums(true) },
+                                enabled = !remoteAlbums.isLoading && !remoteAlbums.isLoadingMore,
+                            ) { Text("Refresh") }
+                        }
                     }
-                    items(albums.take(6).chunked(2), key = { pair -> "grid-${pair.first().key}" }) { pair ->
+                    if (albumsPending ||
+                        (remoteAlbums.isLoading && remoteAlbumItems.isEmpty())
+                    ) {
+                        item(key = "remote-albums-loading") { LoadingTrackRows(count = 2) }
+                    }
+                    val albumsError = remoteAlbums.errorMessage
+                    if (albumsError != null && remoteAlbumItems.isEmpty()) {
+                        item(key = "remote-albums-error") {
+                            ErrorRow(
+                                message = albumsError,
+                                onRetry = {
+                                    if (remoteAlbums.errorFromLoadMore) {
+                                        onLoadMoreRemoteAlbums()
+                                    } else {
+                                        onLoadRemoteAlbums(true)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    if (remoteAlbumItems.isEmpty() &&
+                        remoteAlbums.hasLoaded &&
+                        !remoteAlbums.isLoading &&
+                        albumsError == null
+                    ) {
+                        item(key = "remote-albums-empty") {
+                            Text(
+                                text = "No subscribed albums yet.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 12.dp),
+                            )
+                        }
+                    }
+                    items(
+                        remoteAlbumItems.chunked(2),
+                        key = { pair -> "remote-album-grid-${pair.first().id}" },
+                    ) { pair ->
                         Row(
                             modifier = feedItemEnter()
                                 .fillMaxWidth()
                                 .padding(vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            pair.forEach { group ->
+                            pair.forEach { item ->
                                 AlbumGridCard(
-                                    name = group.name,
-                                    artist = group.tracks.firstOrNull()?.artist.orEmpty(),
-                                    artworkUri = group.tracks.firstOrNull()?.artworkUri,
+                                    name = item.title.ifBlank { "Untitled album" },
+                                    artist = item.artists.joinToString(", ")
+                                        .takeIf(String::isNotBlank)
+                                        ?: item.subtitle?.takeIf(String::isNotBlank)
+                                        ?: "Album",
+                                    artworkUri = item.thumbnailUrl,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
-                                        sectionKey = group.key
-                                        sectionTitle = group.name
-                                        section = SECTION_ALBUM_DETAIL
+                                        val title = item.title.ifBlank { "Album" }
+                                        sectionTitle = title
+                                        onOpenRemotePlaylist(
+                                            item.browseId?.takeIf(String::isNotBlank) ?: item.id,
+                                            title,
+                                        )
+                                        section = SECTION_REMOTE_ALBUM_DETAIL
                                     },
                                 )
                             }
@@ -597,6 +629,70 @@ internal fun LibraryTab(
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
+                    }
+                    if (albumsError != null && remoteAlbumItems.isNotEmpty()) {
+                        item(key = "remote-albums-more-error") {
+                            ErrorRow(
+                                message = albumsError,
+                                onRetry = {
+                                    if (remoteAlbums.errorFromLoadMore) {
+                                        onLoadMoreRemoteAlbums()
+                                    } else {
+                                        onLoadRemoteAlbums(true)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    if (remoteAlbums.nextContinuation != null && remoteAlbumItems.isNotEmpty()) {
+                        item(key = "remote-albums-more") {
+                            RemoteLoadMoreRow(
+                                isLoading = remoteAlbums.isLoadingMore,
+                                onClick = onLoadMoreRemoteAlbums,
+                            )
+                        }
+                    }
+                }
+            }
+            SECTION_LOCAL_FILES -> {
+                item(key = "local-files-groups") {
+                    Column(
+                        modifier = feedItemEnter()
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surface),
+                    ) {
+                        LibraryGroupRow(
+                            label = "Albums",
+                            count = albums.size,
+                            onClick = { section = SECTION_ALBUMS },
+                        ) { color -> AlbumGlyph(color) }
+                        LibraryDivider()
+                        LibraryGroupRow(
+                            label = "Artists",
+                            count = artists.size,
+                            onClick = { section = SECTION_ARTISTS },
+                        ) { color -> PersonGlyph(color) }
+                        LibraryDivider()
+                        LibraryGroupRow(
+                            label = "Songs",
+                            count = tracks.size,
+                            onClick = { section = SECTION_SONGS },
+                        ) { color -> NoteGlyph(color) }
+                    }
+                }
+                if (!uiState.isLoading && uiState.errorMessage == null && tracks.isEmpty()) {
+                    item {
+                        Text(
+                            text = if (query.isBlank()) {
+                                "No local files found on this device yet."
+                            } else {
+                                "No local files match your search."
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 24.dp),
+                        )
                     }
                 }
             }
@@ -1178,7 +1274,7 @@ private fun LazyListScope.remotePlaylistDetailContent(
     if (detail.browseId == null) {
         item(key = "remote-detail-none") {
             Text(
-                text = "Open a playlist to see its songs.",
+                text = "Open a playlist or album to see its songs.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 24.dp),
@@ -1214,7 +1310,7 @@ private fun LazyListScope.remotePlaylistDetailContent(
     if (!detail.isLoading && detail.pagesLoaded > 0 && detail.items.isEmpty() && error == null) {
         item(key = "remote-detail-empty") {
             Text(
-                text = "No songs in this playlist.",
+                text = "No songs here.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 24.dp),
