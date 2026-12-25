@@ -130,16 +130,23 @@ class AccountRepository(
     suspend fun setVideoLiked(
         videoId: String,
         liked: Boolean,
+        expectedAccountKey: String? = null,
     ) {
-        mutate { client.setVideoLiked(videoId, liked) }
+        mutate(expectedAccountKey) { client.setVideoLiked(videoId, liked) }
     }
 
     /**
      * Shared transport for account writes: serialized, throttled, session-bound and guarded
      * against sign-out markers and auth rejections before anything is published locally.
      */
-    private suspend fun mutate(block: suspend () -> String): JsonObject {
+    private suspend fun mutate(
+        expectedAccountKey: String? = null,
+        block: suspend () -> String,
+    ): JsonObject {
         val expected = _session.value ?: throw AccountError.SignedOut
+        if (expectedAccountKey != null && expected.syncKey() != expectedAccountKey) {
+            throw CancellationException("Account session changed")
+        }
         return mutationMutex.withLock {
             if (_session.value != expected) throw CancellationException("Account session changed")
             throttleMutation()

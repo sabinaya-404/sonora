@@ -473,6 +473,47 @@ class AccountRepositoryTest {
         }
 
     @Test
+    fun syncKeyPrefersDataSyncIdThenEmail() {
+        assertEquals("123", validSession.syncKey())
+        assertEquals(
+            "test@example.com",
+            validSession.copy(dataSyncId = " ").syncKey(),
+        )
+        assertNull(validSession.copy(dataSyncId = null, profile = null).syncKey())
+    }
+
+    @Test
+    fun setVideoLikedWithMatchingAccountKeySends() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 0)
+            repository.connect(validSession)
+
+            repository.setVideoLiked("vid123", true, expectedAccountKey = "123")
+
+            assertEquals(listOf("vid123" to true), client.likeCalls)
+        }
+
+    @Test
+    fun setVideoLikedWithMismatchedAccountKeyCancelsBeforeClientCall() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 0)
+            repository.connect(validSession)
+
+            val failure =
+                runCatching {
+                    repository.setVideoLiked("vid123", true, expectedAccountKey = "999")
+                }.exceptionOrNull()
+
+            assertTrue(failure is CancellationException)
+            assertTrue(client.likeCalls.isEmpty())
+            assertEquals(validSession, repository.session.value)
+        }
+
+    @Test
     fun mutationFailuresAreNotRetriedAndNonJsonBodiesAreRejected() =
         runBlocking {
             val persistence = FakePersistence(validSession)

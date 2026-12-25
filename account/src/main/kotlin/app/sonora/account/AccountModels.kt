@@ -16,6 +16,11 @@ data class AccountSession(
     val delegatedSessionId: String? = null,
     val profile: AccountProfile? = null,
 ) {
+    /** Stable account identity for account-scoped local records such as pending likes. */
+    fun syncKey(): String? =
+        dataSyncId?.trim()?.takeIf(String::isNotBlank)
+            ?: profile?.email?.trim()?.takeIf(String::isNotBlank)
+
     override fun toString(): String =
         "AccountSession(profile=$profile, authenticated=${cookie.isNotBlank()})"
 }
