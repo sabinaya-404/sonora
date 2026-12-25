@@ -306,6 +306,188 @@ class AccountPageParserTest {
         assertEquals("VLLM", RemoteLibrary.LIKED_SONGS_BROWSE_ID)
     }
 
+    @Test
+    fun homeParsesTitledShelvesAndSkipsTastebuilder() {
+        val home =
+            obj(
+                """
+                {
+                  "contents": {
+                    "singleColumnBrowseResultsRenderer": {
+                      "tabs": [
+                        {
+                          "tabRenderer": {
+                            "content": {
+                              "sectionListRenderer": {
+                                "contents": [
+                                  {
+                                    "musicCarouselShelfRenderer": {
+                                      "header": {
+                                        "musicCarouselShelfBasicHeaderRenderer": {
+                                          "title": {"runs": [{"text": "Quick picks"}]}
+                                        }
+                                      },
+                                      "contents": [
+                                        {
+                                          "musicTwoRowItemRenderer": {
+                                            "title": {"runs": [{"text": "Song A"}]},
+                                            "subtitle": {
+                                              "runs": [
+                                                {
+                                                  "text": "Artist A",
+                                                  "navigationEndpoint": {
+                                                    "browseEndpoint": {
+                                                      "browseId": "UC123",
+                                                      "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            "navigationEndpoint": {"watchEndpoint": {"videoId": "vidA"}},
+                                            "thumbnailRenderer": {
+                                              "musicThumbnailRenderer": {
+                                                "thumbnail": {"thumbnails": [{"url": "https://img/a.jpg"}]}
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "musicTastebuilderShelfRenderer": {
+                                      "primaryText": {"runs": [{"text": "Tell us what you like"}]}
+                                    }
+                                  },
+                                  {
+                                    "musicShelfRenderer": {
+                                      "title": {"runs": [{"text": "Mixed for you"}]},
+                                      "contents": [
+                                        {
+                                          "musicResponsiveListItemRenderer": {
+                                            "playlistItemData": {"videoId": "vidB"},
+                                            "flexColumns": [
+                                              {
+                                                "musicResponsiveListItemFlexColumnRenderer": {
+                                                  "text": {"runs": [{"text": "Song B"}]}
+                                                }
+                                              },
+                                              {
+                                                "musicResponsiveListItemFlexColumnRenderer": {
+                                                  "text": {
+                                                    "runs": [
+                                                      {"text": "Artist B"},
+                                                      {"text": " \u2022 "},
+                                                      {"text": "3:10"}
+                                                    ]
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "musicCarouselShelfRenderer": {
+                                      "contents": [
+                                        {
+                                          "musicTwoRowItemRenderer": {
+                                            "title": {"runs": [{"text": "Untitled shelf"}]}
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+                """,
+            )
+
+        val sections = AccountPageParser.parseHomePage(home)
+
+        assertEquals(listOf("Quick picks", "Mixed for you"), sections.map { it.title })
+        val first = sections[0].items.single()
+        assertEquals(RemoteItemKind.SONG, first.kind)
+        assertEquals("vidA", first.id)
+        assertEquals("Song A", first.title)
+        assertEquals(listOf("Artist A"), first.artists)
+        assertEquals("https://img/a.jpg", first.thumbnailUrl)
+        val second = sections[1].items.single()
+        assertEquals("vidB", second.id)
+        assertEquals("Song B", second.title)
+        assertEquals(listOf("Artist B"), second.artists)
+        assertEquals(190, second.durationSeconds)
+    }
+
+    @Test
+    fun homeKeepsPlaylistsAndAlbumsInShelves() {
+        val home =
+            obj(
+                """
+                {
+                  "contents": {
+                    "sectionListRenderer": {
+                      "contents": [
+                        {
+                          "musicCarouselShelfRenderer": {
+                            "header": {
+                              "musicCarouselShelfBasicHeaderRenderer": {
+                                "title": {"runs": [{"text": "New releases"}]}
+                              }
+                            },
+                            "contents": [
+                              {
+                                "musicTwoRowItemRenderer": {
+                                  "title": {"runs": [{"text": "Mix One"}]},
+                                  "navigationEndpoint": {
+                                    "browseEndpoint": {
+                                      "browseId": "VLRDTMAK5uy_one",
+                                      "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "musicTwoRowItemRenderer": {
+                                  "title": {"runs": [{"text": "Album One"}]},
+                                  "navigationEndpoint": {
+                                    "browseEndpoint": {
+                                      "browseId": "MPREb_one",
+                                      "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+                """,
+            )
+
+        val sections = AccountPageParser.parseHomePage(home)
+
+        val items = sections.single().items
+        assertEquals(RemoteItemKind.PLAYLIST, items[0].kind)
+        assertEquals("RDTMAK5uy_one", items[0].id)
+        assertEquals("VLRDTMAK5uy_one", items[0].browseId)
+        assertEquals(RemoteItemKind.ALBUM, items[1].kind)
+        assertEquals("MPREb_one", items[1].id)
+    }
+
     private val playlistPage =
         """
         {

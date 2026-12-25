@@ -31,6 +31,7 @@ class AccountRepositoryTest {
         var validateResult: (AccountSession) -> AccountSession = { it }
         var profileResult: () -> AccountProfile? = { null }
         var browseResult: () -> String = { "{}" }
+        val browseIds = mutableListOf<String>()
         val validated = mutableListOf<AccountSession>()
 
         override fun isAuthenticated(): Boolean = applied != null
@@ -55,7 +56,10 @@ class AccountRepositoryTest {
             browseId: String,
             params: String?,
             continuation: String?,
-        ): String = browseResult()
+        ): String {
+            browseIds += browseId
+            return browseResult()
+        }
 
         override fun close() {
             closed = true
@@ -332,6 +336,81 @@ class AccountRepositoryTest {
 
             assertEquals(listOf("Road Trip"), page.items.map { it.title })
             assertEquals("PLmine", page.items.single().id)
+        }
+
+    @Test
+    fun browseHomeReadsAuthenticatedHomeAndParsesShelves() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client)
+            repository.connect(validSession)
+            client.browseResult = {
+                """
+                {
+                  "contents": {
+                    "singleColumnBrowseResultsRenderer": {
+                      "tabs": [
+                        {
+                          "tabRenderer": {
+                            "content": {
+                              "sectionListRenderer": {
+                                "contents": [
+                                  {
+                                    "musicCarouselShelfRenderer": {
+                                      "header": {
+                                        "musicCarouselShelfBasicHeaderRenderer": {
+                                          "title": {"runs": [{"text": "Quick picks"}]}
+                                        }
+                                      },
+                                      "contents": [
+                                        {
+                                          "musicTwoRowItemRenderer": {
+                                            "title": {"runs": [{"text": "Song One"}]},
+                                            "navigationEndpoint": {
+                                              "watchEndpoint": {"videoId": "vidHome"}
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+                """.trimIndent()
+            }
+
+            val sections = repository.browseHome()
+
+            assertEquals(listOf("FEmusic_home"), client.browseIds)
+            assertEquals(listOf("Quick picks"), sections.map { it.title })
+            assertEquals(listOf("vidHome"), sections.single().items.map { it.id })
+        }
+
+    @Test
+    fun browseHomeRejectsSignedOutFeedBeforeParsing() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client)
+            repository.connect(validSession)
+            client.browseResult = {
+                """{"responseContext":{"serviceTrackingParams":[{"service":"GFEEDBACK","params":[{"key":"logged_in","value":"0"}]}]},"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[]}}}}]}}}"""
+            }
+            client.profileResult = { null }
+
+            val failure = runCatching { repository.browseHome() }.exceptionOrNull()
+
+            assertEquals(AccountError.SessionExpired, failure)
+            assertNull(repository.session.value)
+            assertNull(persistence.stored)
         }
 
     @Test

@@ -51,6 +51,35 @@ object AccountPageParser {
     private val PLAYLIST_PREFIXES = listOf("VL", "PL", "RD", "OLAK5uy_")
 
     /**
+     * Parses an authenticated Home response into titled shelves in response order.
+     * Non-shelf sections such as the tastebuilder prompt are skipped.
+     */
+    fun parseHomePage(root: JsonObject): List<RemoteHomeSection> {
+        val sections = mutableListOf<RemoteHomeSection>()
+        val containers = root.findObjects(setOf("sectionListRenderer", "sectionListContinuation"))
+        for ((_, container) in containers) {
+            val contents = container["contents"].arr() ?: continue
+            for (element in contents) {
+                val raw = element.obj() ?: continue
+                val renderer =
+                    raw.entries.firstNotNullOfOrNull { (key, value) ->
+                        value.obj()?.takeIf { key in SHELVES }
+                    } ?: continue
+                val title = homeSectionTitle(renderer) ?: continue
+                val items = shelfContents(renderer)?.mapNotNull { item(it.obj()) }.orEmpty()
+                if (items.isNotEmpty()) sections += RemoteHomeSection(title = title, items = items)
+            }
+        }
+        return sections
+    }
+
+    private fun homeSectionTitle(renderer: JsonObject): String? {
+        val headerRenderer =
+            renderer["header"].obj()?.entries?.firstNotNullOfOrNull { (_, value) -> value.obj() }
+        return (headerRenderer?.get("title") ?: renderer["title"]).text()?.takeIf(String::isNotBlank)
+    }
+
+    /**
      * Parses a library page such as liked playlists, subscribed artists, or liked albums.
      * When [skipFirstItem] is set, the first raw item of the page's main shelf is dropped,
      * which removes the "New playlist" card on the first liked-playlists page.
