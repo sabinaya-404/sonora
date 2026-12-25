@@ -1,4 +1,4 @@
-package app.sonora.music
+﻿package app.sonora.music
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -225,7 +225,8 @@ fun SonoraApp(
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(durationMillis = 180)) togetherWith
+                    (fadeIn(animationSpec = tween(durationMillis = 220, delayMillis = 40)) +
+                        slideInVertically(animationSpec = tween(durationMillis = 220, delayMillis = 40), initialOffsetY = { it / 24 })) togetherWith
                         fadeOut(animationSpec = tween(durationMillis = 120))
                 },
                 label = "tab",
