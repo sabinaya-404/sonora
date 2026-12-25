@@ -49,7 +49,7 @@ respective licenses apply to those components:
   shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt;
   account identity and brand-account selection (AccountSelection.kt), from
   shared/src/commonMain/kotlin/com/metrolist/shared/auth/AccountSelection.kt.
-- BitChord (https://github.com/kushagrasinghx/BitChord)
+- BitChord (https://github.com/TeamBitChord/BitChord)
   Copyright BitChord contributors.
   Licensed under the GNU General Public License, version 3.0.
   Adapted code: the artwork mesh backdrop (ArtworkMesh.kt), from
@@ -61,3 +61,9 @@ respective licenses apply to those components:
   the vector icon family (SonoraVectorIcons.kt) and the complete icon set
   (icons/BitChordIcons.kt), from
   sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/icons/BitChordIcons.kt.
+- backdrop (https://github.com/Kyant0/backdrop, v2.0.0)
+  Copyright 2025 Kyant0.
+  Licensed under the Apache License, Version 2.0.
+  Vendored code: the backdrop rendering engine (app/src/main/kotlin/app/sonora/music/backdrop/),
+  from TeamBitChord/BitChord's vendored Android source of Kyant0/backdrop v2.0.0,
+  with package renamed for Sonora.
