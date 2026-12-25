@@ -27,7 +27,7 @@
 | --- | --- |
 | **YouTube Music streaming** via NewPipeExtractor, no account required | **Apple Music-inspired UI** with floating glass chrome |
 | **Local music library** through MediaStore, with albums/artists grouping | **Now Playing** with artwork-tinted background and crossfading artwork |
-| **Background playback** with a foreground media session | **Home feed** with recents, trending and mood sections |
+| **Background playback** with a foreground media session | **Home feed** with Top Picks, Recents, Albums & Singles, mixes and Listen again |
 | **Lock screen, notification and headset controls** | **Animated transitions** on every screen, spring-based |
 | **Queue actions**: Play Next and Add to Queue | **Library search** across songs, artists and albums |
 | **Shuffle and repeat** (off, all, one) | **Dark and light themes** that follow the system |

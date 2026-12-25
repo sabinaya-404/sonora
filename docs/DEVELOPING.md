@@ -23,8 +23,8 @@ Install the debug build on a connected device:
 ```
 
 Signed release builds use the keystore supplied through `SONORA_RELEASE_*`
-environment variables (or `sonora.release.*` Gradle properties) and fall back to
-debug signing when none is configured.
+environment variables (or `sonora.release.*` Gradle properties). Without those
+credentials a release build fails instead of falling back to debug signing.
 
 ## Checks
 
@@ -39,6 +39,7 @@ Run before opening a pull request:
 | Module | Responsibility |
 | --- | --- |
 | `app` | Android shell, MediaStore library, Media3 playback service/controller, UI |
+| `account` | Authenticated InnerTube session (InnerTubeX), signed-in Home and library reads |
 | `designsystem` | Colors, typography, shapes and theme |
 | `core:model` | Domain models, snapshot codec, metadata mapping |
 | `sources` | Provider contract and the YouTube Music provider (NewPipeExtractor) |
