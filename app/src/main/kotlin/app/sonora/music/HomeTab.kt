@@ -723,7 +723,7 @@ private fun HomeMusicSection(
                                 track = track,
                                 palette = palette,
                                 onClick = { onPlayTrack(track) },
-                                modifier = Modifier.padding(top = if (rowIndex == 0) 0.dp else 8.dp),
+                                modifier = Modifier.padding(top = if (rowIndex == 0) 0.dp else 4.dp),
                             )
                         }
                     }
