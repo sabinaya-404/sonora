@@ -214,6 +214,7 @@ fun SonoraApp(
         uiState
     }
     val glassBackdrop = rememberLayerBackdrop()
+    val useGlass = uiState.glassMode != GlassMode.OFF
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         val tabContentPadding = PaddingValues(
@@ -223,9 +224,15 @@ fun SonoraApp(
         )
         CompositionLocalProvider(
             LocalGlassMode provides uiState.glassMode,
-            LocalAppBackdrop provides glassBackdrop,
+            LocalAppBackdrop provides if (useGlass) glassBackdrop else app.sonora.music.backdrop.backdrops.emptyBackdrop(),
         ) {
-        Box(modifier = Modifier.fillMaxSize().layerBackdrop(glassBackdrop)) {
+        Box(
+            modifier = if (useGlass) {
+                Modifier.fillMaxSize().layerBackdrop(glassBackdrop)
+            } else {
+                Modifier.fillMaxSize()
+            },
+        ) {
             if (!showFullPlayer) {
             AnimatedContent(
                 targetState = selectedTab,
