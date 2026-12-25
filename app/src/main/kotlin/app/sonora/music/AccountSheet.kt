@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.sonora.music.account.AccountUiState
+import app.sonora.music.playback.GlassMode
 import app.sonora.music.playback.ThemeMode
 import coil.compose.AsyncImage
 
@@ -50,6 +51,12 @@ private val THEME_OPTIONS = listOf(
     ThemeMode.DARK to "Dark",
     ThemeMode.LIGHT to "Light",
     ThemeMode.FOLLOW_SYSTEM to "Follow System",
+)
+
+private val GLASS_OPTIONS = listOf(
+    GlassMode.OFF to "Off",
+    GlassMode.FROSTED to "Frosted glass",
+    GlassMode.LIQUID to "Liquid glass",
 )
 
 /**
@@ -61,6 +68,8 @@ private val THEME_OPTIONS = listOf(
 internal fun AccountSheet(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    glassMode: GlassMode,
+    onGlassModeChange: (GlassMode) -> Unit,
     showStatsForNerds: Boolean,
     onShowStatsForNerdsChange: (Boolean) -> Unit,
     accountState: AccountUiState = AccountUiState(),
@@ -84,6 +93,8 @@ internal fun AccountSheet(
             SettingsContent(
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,
+                glassMode = glassMode,
+                onGlassModeChange = onGlassModeChange,
                 showStatsForNerds = showStatsForNerds,
                 onShowStatsForNerdsChange = onShowStatsForNerdsChange,
                 onBack = { showSettings = false },
@@ -337,6 +348,8 @@ private fun AccountRow(
 private fun SettingsContent(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    glassMode: GlassMode,
+    onGlassModeChange: (GlassMode) -> Unit,
     showStatsForNerds: Boolean,
     onShowStatsForNerdsChange: (Boolean) -> Unit,
     onBack: () -> Unit,
@@ -402,6 +415,41 @@ private fun SettingsContent(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (themeMode == mode) {
+                    CheckGlyph(color = MaterialTheme.colorScheme.primary)
+                } else {
+                    Spacer(Modifier.width(20.dp))
+                }
+            }
+        }
+        Text(
+            text = "Materials",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 6.dp),
+        )
+        GLASS_OPTIONS.forEachIndexed { index, (mode, label) ->
+            if (index > 0) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(start = 24.dp),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clickable(role = Role.Button) { onGlassModeChange(mode) }
+                    .padding(horizontal = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (glassMode == mode) {
                     CheckGlyph(color = MaterialTheme.colorScheme.primary)
                 } else {
                     Spacer(Modifier.width(20.dp))

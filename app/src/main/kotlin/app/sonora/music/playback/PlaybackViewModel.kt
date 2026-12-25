@@ -115,6 +115,7 @@ data class PlaybackUiState(
     val sleepAtTrackEnd: Boolean = false,
     val playbackSpeed: Float = 1f,
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val glassMode: GlassMode = GlassMode.OFF,
     val showStatsForNerds: Boolean = false,
     val downloads: List<DownloadedEntry> = emptyList(),
     val downloadingIds: Set<String> = emptySet(),
@@ -258,6 +259,11 @@ class PlaybackViewModel(
         scope.launch {
             themeStore.themeMode.collect { mode ->
                 _uiState.update { it.copy(themeMode = mode) }
+            }
+        }
+        scope.launch {
+            themeStore.glassMode.collect { mode ->
+                _uiState.update { it.copy(glassMode = mode) }
             }
         }
         scope.launch {
@@ -623,6 +629,11 @@ class PlaybackViewModel(
     fun setThemeMode(mode: ThemeMode) {
         _uiState.update { it.copy(themeMode = mode) }
         viewModelScope.launch { themeStore.setThemeMode(mode) }
+    }
+
+    fun setGlassMode(mode: GlassMode) {
+        _uiState.update { it.copy(glassMode = mode) }
+        viewModelScope.launch { themeStore.setGlassMode(mode) }
     }
 
     fun setStatsForNerds(enabled: Boolean) {

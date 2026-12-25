@@ -447,6 +447,8 @@ fun SonoraApp(
                 AccountSheet(
                     themeMode = uiState.themeMode,
                     onThemeModeChange = viewModel::setThemeMode,
+                    glassMode = uiState.glassMode,
+                    onGlassModeChange = viewModel::setGlassMode,
                     showStatsForNerds = uiState.showStatsForNerds,
                     onShowStatsForNerdsChange = viewModel::setStatsForNerds,
                     accountState = accountState,

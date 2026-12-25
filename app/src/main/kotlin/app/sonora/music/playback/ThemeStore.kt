@@ -15,6 +15,7 @@ private val Context.themeDataStore by preferencesDataStore(
 )
 
 private val THEME_MODE_KEY = stringPreferencesKey("theme_mode_v1")
+private val GLASS_MODE_KEY = stringPreferencesKey("glass_mode_v1")
 
 /** App appearance choice. Dark is the default. */
 enum class ThemeMode {
@@ -30,10 +31,30 @@ enum class ThemeMode {
         }
 }
 
+/** Floating-chrome material. Off keeps the current solid/translucent surfaces. */
+enum class GlassMode {
+    OFF,
+    FROSTED,
+    LIQUID;
+
+    internal val storageKey: String
+        get() = when (this) {
+            OFF -> "off"
+            FROSTED -> "frosted"
+            LIQUID -> "liquid"
+        }
+}
+
 internal fun themeModeFromKey(key: String?): ThemeMode = when (key) {
     "system" -> ThemeMode.FOLLOW_SYSTEM
     "light" -> ThemeMode.LIGHT
     else -> ThemeMode.DARK
+}
+
+internal fun glassModeFromKey(key: String?): GlassMode = when (key) {
+    "frosted" -> GlassMode.FROSTED
+    "liquid" -> GlassMode.LIQUID
+    else -> GlassMode.OFF
 }
 
 internal fun resolveDarkTheme(mode: ThemeMode, systemDark: Boolean): Boolean = when (mode) {
@@ -49,9 +70,19 @@ class ThemeStore(context: Context) {
         themeModeFromKey(preferences[THEME_MODE_KEY])
     }
 
+    val glassMode: Flow<GlassMode> = dataStore.data.map { preferences ->
+        glassModeFromKey(preferences[GLASS_MODE_KEY])
+    }
+
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { preferences ->
             preferences[THEME_MODE_KEY] = mode.storageKey
+        }
+    }
+
+    suspend fun setGlassMode(mode: GlassMode) {
+        dataStore.edit { preferences ->
+            preferences[GLASS_MODE_KEY] = mode.storageKey
         }
     }
 }
