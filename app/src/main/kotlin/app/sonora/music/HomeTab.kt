@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,10 +62,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import app.sonora.model.Track
+import app.sonora.account.RemoteItemKind
 import app.sonora.account.RemoteLibraryItem
 import app.sonora.music.account.toTrack
 import app.sonora.music.playback.HomeSectionLayout
 import app.sonora.music.playback.PlaybackUiState
+import app.sonora.music.playback.Playlist
 import coil.Coil
 import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
@@ -328,6 +333,11 @@ internal fun HomeTab(
     onProfileClick: () -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    onPlayNext: (Track) -> Unit = {},
+    onAddToQueue: (Track) -> Unit = {},
+    playlists: List<Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
+    onOpenCollection: (RemoteLibraryItem) -> Unit = {},
 ) {
     val palette = homePalette()
     val feed = remember(uiState.homeSections, uiState.recents, uiState.favorites, uiState.tracks) {
@@ -402,6 +412,11 @@ internal fun HomeTab(
                         section = section,
                         palette = palette,
                         onPlayTrack = onPlayTrack,
+                        onPlayNext = onPlayNext,
+                        onAddToQueue = onAddToQueue,
+                        playlists = playlists,
+                        onAddToPlaylist = onAddToPlaylist,
+                        onOpenCollection = onOpenCollection,
                     )
                 }
             }
@@ -683,6 +698,11 @@ private fun HomeMusicSection(
     section: HomeFeedSection,
     palette: HomePalette,
     onPlayTrack: (Track) -> Unit,
+    onPlayNext: (Track) -> Unit = {},
+    onAddToQueue: (Track) -> Unit = {},
+    playlists: List<Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
+    onOpenCollection: (RemoteLibraryItem) -> Unit = {},
 ) {
     val rowState = rememberLazyListState()
     val columns = trackColumns(section.tracks)
@@ -736,7 +756,16 @@ private fun HomeMusicSection(
                             RemoteTrackRow(
                                 item = item,
                                 palette = palette,
-                                onClick = item.toTrack()?.let { track -> { onPlayTrack(track) } },
+                                onClick = item.toTrack()?.let { track -> { onPlayTrack(track) } }
+                                    ?: if (item.kind == RemoteItemKind.PLAYLIST) {
+                                        { onOpenCollection(item) }
+                                    } else {
+                                        null
+                                    },
+                                onPlayNext = onPlayNext,
+                                onAddToQueue = onAddToQueue,
+                                playlists = playlists,
+                                onAddToPlaylist = onAddToPlaylist,
                             )
                         }
                     }
@@ -758,6 +787,10 @@ private fun HomeMusicSection(
                                 track = track,
                                 palette = palette,
                                 onClick = { onPlayTrack(track) },
+                                onPlayNext = onPlayNext,
+                                onAddToQueue = onAddToQueue,
+                                playlists = playlists,
+                                onAddToPlaylist = onAddToPlaylist,
                             )
                         }
                     }
@@ -777,7 +810,15 @@ private fun HomeMusicSection(
                     if (track != null) {
                         AlbumCard(track = track, palette = palette, onClick = { onPlayTrack(track) })
                     } else {
-                        CollectionCard(item = item, palette = palette)
+                        CollectionCard(
+                            item = item,
+                            palette = palette,
+                            onClick = if (item.kind == RemoteItemKind.PLAYLIST) {
+                                { onOpenCollection(item) }
+                            } else {
+                                null
+                            },
+                        )
                     }
                 }
             }
@@ -807,6 +848,10 @@ private fun TrackListRow(
     track: Track,
     palette: HomePalette,
     onClick: () -> Unit,
+    onPlayNext: (Track) -> Unit = {},
+    onAddToQueue: (Track) -> Unit = {},
+    playlists: List<Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     EntryRow(
@@ -815,6 +860,11 @@ private fun TrackListRow(
         subtitle = track.artist,
         palette = palette,
         onClick = onClick,
+        menuTrack = track,
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
+        playlists = playlists,
+        onAddToPlaylist = onAddToPlaylist,
         modifier = modifier,
     )
 }
@@ -824,6 +874,10 @@ private fun RemoteTrackRow(
     item: RemoteLibraryItem,
     palette: HomePalette,
     onClick: (() -> Unit)?,
+    onPlayNext: (Track) -> Unit = {},
+    onAddToQueue: (Track) -> Unit = {},
+    playlists: List<Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     EntryRow(
@@ -832,6 +886,11 @@ private fun RemoteTrackRow(
         subtitle = remoteRowSubtitle(item),
         palette = palette,
         onClick = onClick,
+        menuTrack = item.toTrack(),
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
+        playlists = playlists,
+        onAddToPlaylist = onAddToPlaylist,
         modifier = modifier,
     )
 }
@@ -852,6 +911,7 @@ internal fun remoteRowSubtitle(item: RemoteLibraryItem): String {
 internal fun remoteCardSubtitle(item: RemoteLibraryItem): String =
     item.subtitle?.takeIf { it.isNotBlank() } ?: item.artists.joinToString(", ")
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun EntryRow(
     artworkUri: String?,
@@ -859,44 +919,133 @@ private fun EntryRow(
     subtitle: String,
     palette: HomePalette,
     onClick: (() -> Unit)?,
+    menuTrack: Track? = null,
+    onPlayNext: (Track) -> Unit = {},
+    onAddToQueue: (Track) -> Unit = {},
+    playlists: List<Playlist> = emptyList(),
+    onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(60.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .semantics { contentDescription = "$title by $subtitle" },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TrackArtwork(
-            artworkUri = artworkUri,
-            artworkBitmap = null,
-            modifier = Modifier.size(52.dp),
-            cornerRadiusDp = 6,
-        )
-        Column(
+    var menuExpanded by remember { mutableStateOf(false) }
+    var choosingPlaylist by remember { mutableStateOf(false) }
+    Box(modifier = modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .padding(start = 8.dp),
+                .fillMaxWidth()
+                .height(60.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .then(
+                    if (onClick != null || menuTrack != null) {
+                        Modifier.combinedClickable(
+                            onClick = onClick ?: {},
+                            onLongClick = if (menuTrack != null) {
+                                { menuExpanded = true }
+                            } else {
+                                null
+                            },
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .semantics { contentDescription = "$title by $subtitle" },
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 20.sp,
-                color = palette.foreground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            TrackArtwork(
+                artworkUri = artworkUri,
+                artworkBitmap = null,
+                modifier = Modifier.size(52.dp),
+                cornerRadiusDp = 6,
             )
-            Text(
-                text = subtitle,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = palette.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp),
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 20.sp,
+                    color = palette.foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = palette.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (menuTrack != null) {
+                VerticalDotsGlyph(color = palette.muted, modifier = Modifier.size(20.dp))
+            }
+        }
+        if (menuTrack != null) {
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = {
+                    menuExpanded = false
+                    choosingPlaylist = false
+                },
+            ) {
+                if (choosingPlaylist) {
+                    if (playlists.isEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text("No playlists yet") },
+                            onClick = {},
+                            enabled = false,
+                        )
+                    } else {
+                        playlists.forEach { playlist ->
+                            DropdownMenuItem(
+                                text = { Text(playlist.name) },
+                                onClick = {
+                                    menuExpanded = false
+                                    choosingPlaylist = false
+                                    onAddToPlaylist(menuTrack, playlist.id)
+                                },
+                            )
+                        }
+                    }
+                } else {
+                    DropdownMenuItem(
+                        text = { Text("Play Next") },
+                        onClick = {
+                            menuExpanded = false
+                            onPlayNext(menuTrack)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to Queue") },
+                        onClick = {
+                            menuExpanded = false
+                            onAddToQueue(menuTrack)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to Playlist") },
+                        onClick = { choosingPlaylist = true },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VerticalDotsGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val radius = size.minDimension * 0.09f
+        val centerX = size.width / 2f
+        listOf(0.22f, 0.5f, 0.78f).forEach { fraction ->
+            drawCircle(
+                color = color,
+                radius = radius,
+                center = Offset(centerX, size.height * fraction),
             )
         }
     }
@@ -906,8 +1055,14 @@ private fun EntryRow(
 private fun CollectionCard(
     item: RemoteLibraryItem,
     palette: HomePalette,
+    onClick: (() -> Unit)? = null,
 ) {
-    Column(modifier = Modifier.width(150.dp)) {
+    Column(
+        modifier = Modifier
+            .width(150.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
         TrackArtwork(
             artworkUri = item.thumbnailUrl,
             artworkBitmap = null,

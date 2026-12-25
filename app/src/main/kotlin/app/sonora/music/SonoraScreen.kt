@@ -92,6 +92,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.sonora.account.RemoteItemKind
+import app.sonora.account.RemoteLibrary
 import app.sonora.model.Track
 import app.sonora.music.account.AccountLoginScreen
 import app.sonora.music.account.AccountViewModel
@@ -127,6 +129,7 @@ fun SonoraApp(
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
     var showAccountSheet by rememberSaveable { mutableStateOf(false) }
     var showAccountLogin by rememberSaveable { mutableStateOf(false) }
+    var remotePlaylistOpenSignal by rememberSaveable { mutableIntStateOf(0) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -232,6 +235,20 @@ fun SonoraApp(
                     onProfileClick = { showAccountSheet = true },
                     listState = homeListState,
                     contentPadding = tabContentPadding,
+                    onPlayNext = viewModel::playNext,
+                    onAddToQueue = viewModel::addToQueue,
+                    playlists = uiState.playlists,
+                    onAddToPlaylist = viewModel::addToPlaylist,
+                    onOpenCollection = { item ->
+                        if (item.kind == RemoteItemKind.PLAYLIST) {
+                            accountViewModel.openRemotePlaylist(
+                                RemoteLibrary.playlistBrowseId(item),
+                                item.title,
+                            )
+                            remotePlaylistOpenSignal++
+                            selectedTab = TAB_LIBRARY
+                        }
+                    },
                 )
             } else if (tab == TAB_NEW) {
                 NewTab(
@@ -313,6 +330,7 @@ fun SonoraApp(
                     onOpenRemotePlaylist = accountViewModel::openRemotePlaylist,
                     onRefreshRemotePlaylist = accountViewModel::refreshRemotePlaylist,
                     onLoadMoreRemotePlaylist = accountViewModel::loadMoreRemotePlaylist,
+                    openRemotePlaylistSignal = remotePlaylistOpenSignal,
                     listState = libraryListState,
                     contentPadding = tabContentPadding,
                 )

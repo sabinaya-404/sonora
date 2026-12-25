@@ -157,6 +157,7 @@ internal fun LibraryTab(
     onOpenRemotePlaylist: (String, String) -> Unit = { _, _ -> },
     onRefreshRemotePlaylist: () -> Unit = {},
     onLoadMoreRemotePlaylist: () -> Unit = {},
+    openRemotePlaylistSignal: Int = 0,
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
@@ -187,6 +188,10 @@ internal fun LibraryTab(
     }
 
     BackHandler(enabled = section != SECTION_GROUPS) { goBack() }
+
+    LaunchedEffect(openRemotePlaylistSignal) {
+        if (openRemotePlaylistSignal > 0) section = SECTION_REMOTE_PLAYLIST_DETAIL
+    }
 
     val hasRemoteAccount = accountState.session != null
     LaunchedEffect(section, hasRemoteAccount) {
