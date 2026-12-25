@@ -52,6 +52,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,6 +74,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import app.sonora.music.icons.BitChordIcons
 import app.sonora.music.playback.GlassMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -585,6 +587,15 @@ private fun BottomBar(
         } else {
             Modifier.fillMaxWidth().sonoraGlass(barShape, navbar.bar.copy(alpha = 0.92f))
         }
+        val tabRow: @Composable () -> Unit = {
+            Row(modifier = Modifier.fillMaxWidth().padding(5.dp)) {
+                TabBarItem(selected = selectedTab == TAB_HOME, label = "Home", onClick = { onSelect(TAB_HOME) }, modifier = Modifier.weight(1f)) { color, _ -> Icon(BitChordIcons.Home, null, tint = color, modifier = Modifier.size(26.dp)) }
+                TabBarItem(selected = selectedTab == TAB_NEW, label = if (navbar.isDark) "Explore" else "New", onClick = { onSelect(TAB_NEW) }, modifier = Modifier.weight(1f)) { color, _ -> Icon(BitChordIcons.Explore, null, tint = color, modifier = Modifier.size(26.dp)) }
+                TabBarItem(selected = selectedTab == TAB_RADIO, label = "Radio", onClick = { onSelect(TAB_RADIO) }, modifier = Modifier.weight(1f)) { color, _ -> Icon(BitChordIcons.TabRadio, null, tint = color, modifier = Modifier.size(26.dp)) }
+                TabBarItem(selected = selectedTab == TAB_LIBRARY, label = "Library", onClick = { onSelect(TAB_LIBRARY) }, modifier = Modifier.weight(1f)) { color, _ -> Icon(BitChordIcons.Library, null, tint = color, modifier = Modifier.size(26.dp)) }
+                TabBarItem(selected = selectedTab == TAB_SEARCH, label = "Search", onClick = { onSelect(TAB_SEARCH) }, modifier = Modifier.weight(1f)) { color, _ -> Icon(BitChordIcons.Search, null, tint = color, modifier = Modifier.size(26.dp)) }
+            }
+        }
         if (glassMode == GlassMode.OFF) {
             Surface(
                 shape = barShape,
@@ -592,25 +603,9 @@ private fun BottomBar(
                 border = BorderStroke(0.5.dp, navbar.border),
                 shadowElevation = 8.dp,
                 modifier = navModifier,
-            ) {
-                Row(modifier = Modifier.fillMaxWidth().padding(5.dp)) {
-                    TabBarItem(selected = selectedTab == TAB_HOME, label = "Home", onClick = { onSelect(TAB_HOME) }, modifier = Modifier.weight(1f)) { color, _ -> FilledHomeGlyph(color, Modifier.size(26.dp)) }
-                    TabBarItem(selected = selectedTab == TAB_NEW, label = if (navbar.isDark) "Explore" else "New", onClick = { onSelect(TAB_NEW) }, modifier = Modifier.weight(1f)) { color, _ -> GridGlyph(color, Modifier.size(26.dp)) }
-                    TabBarItem(selected = selectedTab == TAB_RADIO, label = "Radio", onClick = { onSelect(TAB_RADIO) }, modifier = Modifier.weight(1f)) { color, _ -> RadioGlyph(color, Modifier.size(26.dp)) }
-                    TabBarItem(selected = selectedTab == TAB_LIBRARY, label = "Library", onClick = { onSelect(TAB_LIBRARY) }, modifier = Modifier.weight(1f)) { color, cutout -> LibraryBagGlyph(color, cutout, Modifier.size(26.dp)) }
-                    TabBarItem(selected = selectedTab == TAB_SEARCH, label = "Search", onClick = { onSelect(TAB_SEARCH) }, modifier = Modifier.weight(1f)) { color, _ -> SearchGlyph(color, Modifier.size(26.dp)) }
-                }
-            }
+            ) { tabRow() }
         } else {
-            Box(modifier = navModifier) {
-                Row(modifier = Modifier.fillMaxWidth().padding(5.dp)) {
-                    TabBarItem(selected = selectedTab == TAB_HOME, label = "Home", onClick = { onSelect(TAB_HOME) }, modifier = Modifier.weight(1f)) { color, _ -> FilledHomeGlyph(color, Modifier.size(26.dp)) }
-                    TabBarItem(selected = selectedTab == TAB_NEW, label = if (navbar.isDark) "Explore" else "New", onClick = { onSelect(TAB_NEW) }, modifier = Modifier.weight(1f)) { color, _ -> GridGlyph(color, Modifier.size(26.dp)) }
-                    TabBarItem(selected = selectedTab == TAB_RADIO, label = "Radio", onClick = { onSelect(TAB_RADIO) }, modifier = Modifier.weight(1f)) { color, _ -> RadioGlyph(color, Modifier.size(26.dp)) }
-                    TabBarItem(selected = selectedTab == TAB_LIBRARY, label = "Library", onClick = { onSelect(TAB_LIBRARY) }, modifier = Modifier.weight(1f)) { color, cutout -> LibraryBagGlyph(color, cutout, Modifier.size(26.dp)) }
-                    TabBarItem(selected = selectedTab == TAB_SEARCH, label = "Search", onClick = { onSelect(TAB_SEARCH) }, modifier = Modifier.weight(1f)) { color, _ -> SearchGlyph(color, Modifier.size(26.dp)) }
-                }
-            }
+            Box(modifier = navModifier) { tabRow() }
         }
     }
 }
