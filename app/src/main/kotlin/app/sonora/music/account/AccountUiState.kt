@@ -1,6 +1,8 @@
 package app.sonora.music.account
 
 import app.sonora.account.AccountSession
+import app.sonora.account.HomeContinuation
+import app.sonora.account.RemoteHomePage
 import app.sonora.account.RemoteHomeSection
 import app.sonora.account.RemoteItemKind
 import app.sonora.account.RemoteLibraryItem
@@ -34,10 +36,41 @@ data class RemotePlaylistState(
 
 data class AccountHomeState(
     val sections: List<RemoteHomeSection> = emptyList(),
+    val continuation: HomeContinuation? = null,
     val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
     val hasLoaded: Boolean = false,
+    val pagesLoaded: Int = 0,
     val errorMessage: String? = null,
+    val errorFromLoadMore: Boolean = false,
 )
+
+internal fun AccountHomeState.withFirstPage(page: RemoteHomePage): AccountHomeState =
+    AccountHomeState(
+        sections = page.sections,
+        continuation = page.continuation?.takeIf { it.token.isNotBlank() },
+        isLoading = false,
+        hasLoaded = true,
+        pagesLoaded = 1,
+    )
+
+internal fun AccountHomeState.appendPage(
+    cursor: HomeContinuation,
+    page: RemoteHomePage,
+): AccountHomeState =
+    if (continuation != cursor) {
+        copy(isLoadingMore = false)
+    } else {
+        copy(
+            sections = sections + page.sections,
+            continuation =
+                page.continuation?.takeIf { it.token.isNotBlank() && it.token != cursor.token },
+            isLoadingMore = false,
+            pagesLoaded = pagesLoaded + 1,
+            errorMessage = null,
+            errorFromLoadMore = false,
+        )
+    }
 
 data class AccountUiState(
     val session: AccountSession? = null,

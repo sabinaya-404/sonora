@@ -295,25 +295,20 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     fun loadHome(refresh: Boolean = false) {
         if (_uiState.value.session == null) return
         val existing = _uiState.value.home
-        if (existing.isLoading) return
+        if (existing.isLoading || existing.isLoadingMore) return
         if (!refresh && existing.hasLoaded) return
         val token = generation
         homeJob?.cancel()
-        _uiState.update { it.copy(home = it.home.copy(isLoading = true, errorMessage = null)) }
+        _uiState.update {
+            it.copy(home = it.home.copy(isLoading = true, errorMessage = null, errorFromLoadMore = false))
+        }
         homeJob =
             scope.launch {
                 try {
-                    val sections = repository.browseHome().sections
+                    val page = repository.browseHome()
                     if (generation != token) return@launch
-                    _uiState.update {
-                        it.copy(
-                            home =
-                                AccountHomeState(
-                                    sections = sections,
-                                    isLoading = false,
-                                    hasLoaded = true,
-                                ),
-                        )
+                    _uiState.update { state ->
+                        state.copy(home = state.home.withFirstPage(page))
                     }
                 } catch (error: CancellationException) {
                     throw error
@@ -328,6 +323,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                                     it.home.copy(
                                         isLoading = false,
                                         errorMessage = remoteErrorText(error),
+                                        errorFromLoadMore = false,
                                     ),
                             )
                         }
@@ -340,6 +336,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                                 it.home.copy(
                                     isLoading = false,
                                     errorMessage = "Couldn't load your home feed. Try again.",
+                                    errorFromLoadMore = false,
                                 ),
                         )
                     }
@@ -348,6 +345,57 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshHome() = loadHome(refresh = true)
+
+    fun loadMoreHome() {
+        if (_uiState.value.session == null) return
+        val current = _uiState.value.home
+        val cursor = current.continuation ?: return
+        if (current.isLoading || current.isLoadingMore) return
+        val token = generation
+        _uiState.update {
+            it.copy(home = it.home.copy(isLoadingMore = true, errorMessage = null, errorFromLoadMore = false))
+        }
+        homeJob =
+            scope.launch {
+                try {
+                    val page = repository.browseHome(cursor)
+                    if (generation != token) return@launch
+                    _uiState.update { state ->
+                        state.copy(home = state.home.appendPage(cursor, page))
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: AccountError) {
+                    if (generation != token) return@launch
+                    if (error.isExpiredSession()) {
+                        expireSession()
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                home =
+                                    it.home.copy(
+                                        isLoadingMore = false,
+                                        errorMessage = remoteErrorText(error),
+                                        errorFromLoadMore = true,
+                                    ),
+                            )
+                        }
+                    }
+                } catch (_: Exception) {
+                    if (generation != token) return@launch
+                    _uiState.update {
+                        it.copy(
+                            home =
+                                it.home.copy(
+                                    isLoadingMore = false,
+                                    errorMessage = "Couldn't load more. Try again.",
+                                    errorFromLoadMore = true,
+                                ),
+                        )
+                    }
+                }
+            }
+    }
 
     // Read-only remote library sections
 
