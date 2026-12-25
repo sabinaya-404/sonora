@@ -864,7 +864,7 @@ private fun EntryRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(60.dp)
             .clip(RoundedCornerShape(6.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .semantics { contentDescription = "$title by $subtitle" },
@@ -873,13 +873,13 @@ private fun EntryRow(
         TrackArtwork(
             artworkUri = artworkUri,
             artworkBitmap = null,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(52.dp),
             cornerRadiusDp = 6,
         )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 20.dp),
+                .padding(start = 8.dp),
         ) {
             Text(
                 text = title,
