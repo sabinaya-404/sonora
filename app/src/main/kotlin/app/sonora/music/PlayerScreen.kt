@@ -1,4 +1,4 @@
-package app.sonora.music
+﻿package app.sonora.music
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -120,6 +120,7 @@ import app.sonora.music.playback.PlaybackViewModel
 import androidx.core.graphics.drawable.toBitmap
 import coil.Coil
 import coil.compose.AsyncImage
+import app.sonora.music.icons.BitChordIcons
 import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -556,20 +557,29 @@ internal fun FullPlayerScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 4.dp),
             ) {
+                IconButton(onClick = onToggleShuffle) {
+                    Icon(
+                        imageVector = BitChordIcons.Shuffle,
+                        contentDescription = "Shuffle",
+                        tint = Color.White.copy(alpha = if (isShuffleEnabled) 1f else 0.45f),
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
                 IconButton(onClick = onPrevious) {
                     Icon(
                         imageVector = SonoraVectorIcons.PlayerPrevious,
                         contentDescription = "Previous",
                         tint = Color.White,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(40.dp),
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
+                        .size(74.dp)
                         .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
                         .clickable(onClick = onToggle)
                         .semantics {
                             contentDescription = if (isPlaying) "Pause" else "Play"
@@ -579,7 +589,7 @@ internal fun FullPlayerScreen(
                     if (isBuffering) {
                         CircularProgressIndicator(
                             color = Color.White,
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(34.dp),
                         )
                     } else {
                         Icon(
@@ -590,7 +600,7 @@ internal fun FullPlayerScreen(
                             },
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(52.dp),
+                            modifier = Modifier.size(40.dp),
                         )
                     }
                 }
@@ -599,7 +609,15 @@ internal fun FullPlayerScreen(
                         imageVector = SonoraVectorIcons.PlayerNext,
                         contentDescription = "Next",
                         tint = Color.White,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(40.dp),
+                    )
+                }
+                IconButton(onClick = onCycleRepeat) {
+                    Icon(
+                        imageVector = BitChordIcons.Repeat,
+                        contentDescription = "Repeat",
+                        tint = Color.White.copy(alpha = if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) 1f else 0.45f),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
             }
