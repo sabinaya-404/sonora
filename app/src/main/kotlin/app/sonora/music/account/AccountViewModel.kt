@@ -245,6 +245,8 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
             scope.launch {
                 try {
                     pendingLikesStore.enqueue(accountKey, videoId, liked)
+                    // This job is pendingLikesJob; clear it so flushPendingLikes doesn't skip itself.
+                    pendingLikesJob = null
                     flushPendingLikes()
                 } catch (error: CancellationException) {
                     throw error
