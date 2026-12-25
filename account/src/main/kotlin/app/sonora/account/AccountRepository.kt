@@ -2,6 +2,7 @@ package app.sonora.account
 
 import java.io.Closeable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,8 +19,11 @@ import kotlinx.serialization.json.jsonObject
 class AccountRepository(
     private val persistence: AccountSessionPersistence,
     private val client: AccountClient,
+    private val mutationThrottleMillis: Long = MUTATION_THROTTLE_MS,
 ) : Closeable {
     private val mutex = Mutex()
+    private val mutationMutex = Mutex()
+    private var lastMutationNanos: Long? = null
     private val _session = MutableStateFlow<AccountSession?>(null)
     val session: StateFlow<AccountSession?> = _session.asStateFlow()
 
@@ -118,6 +122,63 @@ class AccountRepository(
             browseAccountPage(browseId, continuation = continuation),
         )
 
+    /**
+     * Writes a like or unlike for [videoId] through the shared serialized mutation path.
+     * One request only: a write is never retried automatically, and a session or account
+     * change while it is queued or in flight cancels it.
+     */
+    suspend fun setVideoLiked(
+        videoId: String,
+        liked: Boolean,
+    ) {
+        mutate { client.setVideoLiked(videoId, liked) }
+    }
+
+    /**
+     * Shared transport for account writes: serialized, throttled, session-bound and guarded
+     * against sign-out markers and auth rejections before anything is published locally.
+     */
+    private suspend fun mutate(block: suspend () -> String): JsonObject {
+        val expected = _session.value ?: throw AccountError.SignedOut
+        return mutationMutex.withLock {
+            if (_session.value != expected) throw CancellationException("Account session changed")
+            throttleMutation()
+            if (_session.value != expected) throw CancellationException("Account session changed")
+            val raw =
+                try {
+                    block()
+                } catch (error: AccountError.Http) {
+                    if (error.status == 401 || error.status == 403) {
+                        if (_session.value != expected) {
+                            throw CancellationException("Account session changed")
+                        }
+                        recheckOrThrow(error)
+                    }
+                    throw error
+                } finally {
+                    lastMutationNanos = System.nanoTime()
+                }
+            if (_session.value != expected) throw CancellationException("Account session changed")
+            val root =
+                try {
+                    Json.parseToJsonElement(raw).jsonObject
+                } catch (_: Exception) {
+                    throw AccountError.InvalidResponse
+                }
+            if (SignedOutMarker.isSignedOut(root)) {
+                recheckOrThrow(AccountError.SignedOut)
+            }
+            root
+        }
+    }
+
+    private suspend fun throttleMutation() {
+        val last = lastMutationNanos ?: return
+        val elapsedMillis = (System.nanoTime() - last) / 1_000_000
+        val waitMillis = mutationThrottleMillis - elapsedMillis
+        if (waitMillis > 0) delay(waitMillis)
+    }
+
     private suspend fun recheckOrThrow(original: AccountError): Nothing {
         val profile =
             try {
@@ -158,5 +219,9 @@ class AccountRepository(
 
     override fun close() {
         client.close()
+    }
+
+    private companion object {
+        const val MUTATION_THROTTLE_MS = 500L
     }
 }

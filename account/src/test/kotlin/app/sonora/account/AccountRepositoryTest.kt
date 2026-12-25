@@ -1,6 +1,10 @@
 package app.sonora.account
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -33,6 +37,9 @@ class AccountRepositoryTest {
         var browseResult: () -> String = { "{}" }
         val browseIds = mutableListOf<String>()
         val validated = mutableListOf<AccountSession>()
+        var likeResult: suspend (String, Boolean) -> String = { _, _ -> """{"responseContext":{}}""" }
+        val likeCalls = mutableListOf<Pair<String, Boolean>>()
+        val likeTimesNanos = mutableListOf<Long>()
 
         override fun isAuthenticated(): Boolean = applied != null
 
@@ -59,6 +66,15 @@ class AccountRepositoryTest {
         ): String {
             browseIds += browseId
             return browseResult()
+        }
+
+        override suspend fun setVideoLiked(
+            videoId: String,
+            liked: Boolean,
+        ): String {
+            likeCalls += videoId to liked
+            likeTimesNanos += System.nanoTime()
+            return likeResult(videoId, liked)
         }
 
         override fun close() {
@@ -428,5 +444,196 @@ class AccountRepositoryTest {
 
             assertEquals(listOf("vid123"), page.items.map { it.id })
             assertEquals(RemoteItemKind.SONG, page.items.single().kind)
+        }
+
+    @Test
+    fun setVideoLikedRequiresConnectedSession() =
+        runBlocking {
+            val client = FakeClient()
+            val repository = AccountRepository(FakePersistence(), client, mutationThrottleMillis = 0)
+
+            val failure = runCatching { repository.setVideoLiked("vid123", true) }.exceptionOrNull()
+
+            assertEquals(AccountError.SignedOut, failure)
+            assertTrue(client.likeCalls.isEmpty())
+        }
+
+    @Test
+    fun setVideoLikedSendsLikeAndUnlike() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 0)
+            repository.connect(validSession)
+
+            repository.setVideoLiked("vid123", true)
+            repository.setVideoLiked("vid123", false)
+
+            assertEquals(listOf("vid123" to true, "vid123" to false), client.likeCalls)
+        }
+
+    @Test
+    fun mutationFailuresAreNotRetriedAndNonJsonBodiesAreRejected() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 0)
+            repository.connect(validSession)
+
+            client.likeResult = { _, _ -> throw AccountError.Network }
+            val networkFailure = runCatching { repository.setVideoLiked("vid123", true) }.exceptionOrNull()
+            assertEquals(AccountError.Network, networkFailure)
+
+            client.likeResult = { _, _ -> "not json" }
+            val invalidFailure = runCatching { repository.setVideoLiked("vid123", true) }.exceptionOrNull()
+            assertEquals(AccountError.InvalidResponse, invalidFailure)
+
+            assertEquals(2, client.likeCalls.size)
+        }
+
+    @Test
+    fun mutationSignedOutMarkerRechecksAndInvalidatesWhenAccountMenuRejects() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 0)
+            repository.connect(validSession)
+            client.likeResult = { _, _ ->
+                """{"responseContext":{"serviceTrackingParams":[{"service":"GFEEDBACK","params":[{"key":"logged_in","value":"0"}]}]}}"""
+            }
+            client.profileResult = { null }
+
+            val failure = runCatching { repository.setVideoLiked("vid123", true) }.exceptionOrNull()
+
+            assertEquals(AccountError.SessionExpired, failure)
+            assertNull(repository.session.value)
+            assertNull(persistence.stored)
+            assertEquals(1, client.cleared)
+        }
+
+    @Test
+    fun mutationHttp401RechecksAndExpiresOnlyWhenAccountMenuRejects() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 0)
+            repository.connect(validSession)
+            client.likeResult = { _, _ -> throw AccountError.Http("likeVideo", 401) }
+            client.profileResult = { null }
+
+            val failure = runCatching { repository.setVideoLiked("vid123", true) }.exceptionOrNull()
+
+            assertEquals(AccountError.SessionExpired, failure)
+            assertNull(repository.session.value)
+        }
+
+    @Test
+    fun mutationsAreSerialized() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 0)
+            repository.connect(validSession)
+            val firstEntered = CompletableDeferred<Unit>()
+            val releaseFirst = CompletableDeferred<Unit>()
+            var active = 0
+            var maxActive = 0
+            client.likeResult = { _, _ ->
+                active++
+                maxActive = maxOf(maxActive, active)
+                try {
+                    if (client.likeCalls.size == 1) {
+                        firstEntered.complete(Unit)
+                        releaseFirst.await()
+                    }
+                    """{"responseContext":{}}"""
+                } finally {
+                    active--
+                }
+            }
+            val first = async { repository.setVideoLiked("vid1", true) }
+            val second = async { repository.setVideoLiked("vid2", true) }
+            firstEntered.await()
+            yield()
+            assertEquals(1, client.likeCalls.size)
+            releaseFirst.complete(Unit)
+            first.await()
+            second.await()
+
+            assertEquals(1, maxActive)
+            assertEquals(listOf("vid1" to true, "vid2" to true), client.likeCalls)
+        }
+
+    @Test
+    fun mutationsAreThrottled() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 80)
+            repository.connect(validSession)
+
+            repository.setVideoLiked("vid1", true)
+            repository.setVideoLiked("vid2", true)
+
+            val elapsedMillis = (client.likeTimesNanos[1] - client.likeTimesNanos[0]) / 1_000_000
+            assertTrue("elapsed=$elapsedMillis", elapsedMillis >= 75)
+        }
+
+    @Test
+    fun sessionChangeDuringMutationCancelsIt() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 0)
+            repository.connect(validSession)
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            client.likeResult = { _, _ ->
+                entered.complete(Unit)
+                release.await()
+                """{"responseContext":{}}"""
+            }
+            val job = async { runCatching { repository.setVideoLiked("vid1", true) } }
+            entered.await()
+            repository.signOut()
+            release.complete(Unit)
+
+            val failure = job.await().exceptionOrNull()
+
+            assertTrue(failure is CancellationException)
+            assertNull(repository.session.value)
+            assertEquals(1, client.cleared)
+        }
+
+    @Test
+    fun queuedMutationCancelsWhenSessionChanges() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client, mutationThrottleMillis = 0)
+            repository.connect(validSession)
+            val firstEntered = CompletableDeferred<Unit>()
+            val releaseFirst = CompletableDeferred<Unit>()
+            client.likeResult = { _, _ ->
+                if (client.likeCalls.size == 1) {
+                    firstEntered.complete(Unit)
+                    releaseFirst.await()
+                }
+                """{"responseContext":{}}"""
+            }
+            val first = async { runCatching { repository.setVideoLiked("vid1", true) } }
+            firstEntered.await()
+            val second = async { runCatching { repository.setVideoLiked("vid2", true) } }
+            yield()
+            repository.signOut()
+            releaseFirst.complete(Unit)
+
+            val firstFailure = first.await().exceptionOrNull()
+            val secondFailure = second.await().exceptionOrNull()
+
+            assertTrue(firstFailure is CancellationException)
+            assertTrue(secondFailure is CancellationException)
+            assertEquals(listOf("vid1" to true), client.likeCalls)
+            assertNull(repository.session.value)
         }
 }

@@ -3,6 +3,7 @@ package app.sonora.account
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -225,6 +226,85 @@ class InnerTubeAccountClientTest {
                 val failure = runCatching { client.browseRaw("FEmusic_liked_playlists") }.exceptionOrNull()
 
                 assertEquals(AccountError.Http("browse", 403), failure)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun setVideoLikedPostsLikeAndUnlikeForVideo() =
+        runBlocking {
+            data class SeenRequest(
+                val path: String,
+                val method: String,
+                val body: String,
+            )
+            val seen = mutableListOf<SeenRequest>()
+            val engine =
+                MockEngine { request ->
+                    seen +=
+                        SeenRequest(
+                            path = request.url.encodedPath,
+                            method = request.method.value,
+                            body = request.body.toByteArray().decodeToString(),
+                        )
+                    respond(
+                        content = """{"responseContext":{}}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val httpClient =
+                HttpClient(engine) {
+                    expectSuccess = false
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val client = InnerTubeAccountClient(httpClient)
+            try {
+                client.applySession(
+                    AccountSession(
+                        cookie = "SAPISID=fake-auth",
+                        visitorData = "visitor",
+                        dataSyncId = "333",
+                    ),
+                )
+
+                client.setVideoLiked("dQw4w9WgXcQ", liked = true)
+                client.setVideoLiked("dQw4w9WgXcQ", liked = false)
+
+                assertEquals(2, seen.size)
+                assertTrue(seen[0].path.endsWith("/like/like"))
+                assertTrue(seen[1].path.endsWith("/like/removelike"))
+                assertTrue(seen.all { it.method == "POST" })
+                assertTrue(seen.all { "\"videoId\":\"dQw4w9WgXcQ\"" in it.body })
+                assertTrue(seen.all { "\"onBehalfOfUser\":\"333\"" in it.body })
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun setVideoLikedMapsHttpFailureToAccountError() =
+        runBlocking {
+            val client =
+                mockClient { path ->
+                    when {
+                        path.endsWith("/like/like") -> HttpStatusCode.InternalServerError to "{}"
+                        else -> HttpStatusCode.NotFound to "{}"
+                    }
+                }
+            try {
+                client.applySession(
+                    AccountSession(
+                        cookie = "SAPISID=fake-auth",
+                        visitorData = "visitor",
+                        dataSyncId = "333",
+                    ),
+                )
+
+                val failure = runCatching { client.setVideoLiked("dQw4w9WgXcQ", liked = true) }.exceptionOrNull()
+
+                assertEquals(AccountError.Http("likeVideo", 500), failure)
             } finally {
                 client.close()
             }

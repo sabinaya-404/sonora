@@ -22,6 +22,15 @@ interface AccountClient : Closeable {
         params: String? = null,
         continuation: String? = null,
     ): String
+
+    /**
+     * Authenticated like/unlike write for a video on the live session snapshot.
+     * Non-2xx responses map to [AccountError.Http]; the body is returned raw.
+     */
+    suspend fun setVideoLiked(
+        videoId: String,
+        liked: Boolean,
+    ): String
 }
 
 /** Storage for one encrypted account session. */

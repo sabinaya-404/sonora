@@ -199,6 +199,30 @@ class InnerTubeAccountClient internal constructor(
         return readBody(response)
     }
 
+    /**
+     * Runs a like or unlike write against a session-bound snapshot. InnerTubeX already
+     * retries nothing and cancels when the session changes mid-request.
+     */
+    override suspend fun setVideoLiked(
+        videoId: String,
+        liked: Boolean,
+    ): String {
+        val operation = if (liked) "likeVideo" else "unlikeVideo"
+        val response =
+            request(operation) {
+                val snapshot = innerTube.sessionSnapshot()
+                if (liked) {
+                    innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId, snapshot)
+                } else {
+                    innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId, snapshot)
+                }
+            }
+        if (response.status.value !in 200..299) {
+            throw AccountError.Http(operation, response.status.value)
+        }
+        return readBody(response)
+    }
+
     override fun close() {
         innerTube.close()
         httpClient.close()
