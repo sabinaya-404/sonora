@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -527,9 +526,8 @@ internal fun LibraryTab(
                         val title = item.title.ifBlank { "Untitled album" }
                         AlbumCard(
                             name = title,
-                            artist = item.artists.joinToString(", ")
-                                .takeIf(String::isNotBlank)
-                                ?: item.subtitle?.takeIf(String::isNotBlank)
+                            artist = item.subtitle?.takeIf(String::isNotBlank)
+                                ?: item.artists.joinToString(", ").takeIf(String::isNotBlank)
                                 ?: "Album",
                             artworkUri = item.thumbnailUrl,
                             modifier = Modifier.width(width),
@@ -558,6 +556,7 @@ internal fun LibraryTab(
                         val title = item.title.ifBlank { "Untitled artist" }
                         ArtistCard(
                             name = title,
+                            subtitle = item.subtitle?.takeIf(String::isNotBlank) ?: "Artist",
                             artworkUri = item.thumbnailUrl,
                             modifier = Modifier.width(width),
                             onClick = {
@@ -851,7 +850,7 @@ private fun AlbumCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
     ) {
         TrackArtwork(
@@ -860,23 +859,24 @@ private fun AlbumCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            cornerRadiusDp = 8,
+            cornerRadiusDp = 12,
         )
         Text(
             text = name,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 10.dp),
         )
         if (artist.isNotBlank() && artist != "<unknown>") {
             Text(
                 text = artist,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
     }
@@ -885,15 +885,15 @@ private fun AlbumCard(
 @Composable
 private fun ArtistCard(
     name: String,
+    subtitle: String,
     artworkUri: String?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         TrackArtwork(
             artworkUri,
@@ -901,16 +901,23 @@ private fun ArtistCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            cornerRadiusDp = 100,
+            cornerRadiusDp = 12,
         )
         Text(
             text = name,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
         )
     }
 }
@@ -1211,8 +1218,8 @@ private fun LazyListScope.remoteCarouselSection(
     if (items.isNotEmpty()) {
         item(key = "$keyPrefix-carousel") {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val spacing = 8.dp
-                val cardWidth = (maxWidth - spacing * 4) / 5
+                val spacing = 12.dp
+                val cardWidth = (maxWidth - spacing) / 2.4f
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing),
