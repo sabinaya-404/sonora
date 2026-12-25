@@ -1,7 +1,7 @@
 ﻿/*
- * Glass surface styling for floating chrome. Uses translucent fills and
- * highlights (no live backdrop capture) so it stays stable across devices.
- * Frosted = denser/softer; Liquid = clearer with a stronger specular edge.
+ * Glass surface styling for floating chrome. Static (no live backdrop capture)
+ * to stay stable on this device. Frosted = dense soft material; Liquid = clearer
+ * with a stronger specular rim/highlight.
  */
 package app.sonora.music
 
@@ -29,43 +29,57 @@ fun Modifier.sonoraGlass(
     fallbackColor: Color,
 ): Modifier {
     val mode = LocalGlassMode.current
-    val edge = Color.White.copy(alpha = 0.14f)
-    if (mode == GlassMode.OFF) {
-        return this.background(fallbackColor, shape).border(0.5.dp, edge, shape)
-    }
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val tint = if (light) Color(0xFFF7F7F8) else Color(0xFF141416)
-    val fillAlpha = when (mode) {
-        GlassMode.FROSTED -> if (light) 0.72f else 0.62f
-        GlassMode.LIQUID -> if (light) 0.42f else 0.34f
-        GlassMode.OFF -> 1f
+    if (mode == GlassMode.OFF) {
+        return this
+            .clip(shape)
+            .background(fallbackColor, shape)
+            .border(0.5.dp, if (light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.10f), shape)
     }
-    val highlight = when (mode) {
-        GlassMode.LIQUID -> if (light) 0.55f else 0.28f
-        GlassMode.FROSTED -> if (light) 0.28f else 0.14f
-        GlassMode.OFF -> 0f
+
+    val liquid = mode == GlassMode.LIQUID
+    // Neutral Apple-like base: dark graphite / light porcelain.
+    val base = if (light) Color(0xFFF2F2F7) else Color(0xFF1C1C1E)
+    val fillAlpha = when {
+        liquid && light -> 0.52f
+        liquid -> 0.38f
+        !liquid && light -> 0.82f
+        else -> 0.76f
     }
+    val topSheen = when {
+        liquid && light -> 0.70f
+        liquid -> 0.22f
+        !liquid && light -> 0.40f
+        else -> 0.10f
+    }
+    val rim = when {
+        liquid && light -> 0.55f
+        liquid -> 0.30f
+        !liquid && light -> 0.35f
+        else -> 0.14f
+    }
+    val border = if (light) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.18f)
+
     return this
         .clip(shape)
-        .background(tint.copy(alpha = fillAlpha), shape)
+        .background(base.copy(alpha = fillAlpha), shape)
         .drawBehind {
+            // Soft top sheen (specular), fades down.
             drawRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = highlight),
-                        Color.White.copy(alpha = highlight * 0.12f),
-                        Color.Transparent,
-                    ),
-                    startY = 0f,
-                    endY = size.height * 0.9f,
+                    0f to Color.White.copy(alpha = topSheen),
+                    0.18f to Color.White.copy(alpha = topSheen * 0.18f),
+                    0.55f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = if (light) 0.04f else 0.12f),
                 ),
             )
+            // Top edge catch-light.
             drawLine(
-                color = Color.White.copy(alpha = if (mode == GlassMode.LIQUID) 0.35f else 0.18f),
-                start = Offset(size.width * 0.08f, 1f),
-                end = Offset(size.width * 0.92f, 1f),
-                strokeWidth = 1f,
+                color = Color.White.copy(alpha = rim),
+                start = Offset(size.width * 0.06f, 1f),
+                end = Offset(size.width * 0.94f, 1f),
+                strokeWidth = 1.5f,
             )
         }
-        .border(0.5.dp, Color.White.copy(alpha = if (light) 0.28f else 0.16f), shape)
+        .border(0.5.dp, border, shape)
 }
