@@ -205,6 +205,58 @@ class InnerTubeAccountClientTest {
         }
 
     @Test
+    fun browseRawContinuationPinsVisitorAndSkipsFreshLookup() =
+        runBlocking {
+            data class SeenRequest(
+                val path: String,
+                val body: String,
+            )
+            val seen = mutableListOf<SeenRequest>()
+            val engine =
+                MockEngine { request ->
+                    seen +=
+                        SeenRequest(
+                            path = request.url.encodedPath,
+                            body = request.body.toByteArray().decodeToString(),
+                        )
+                    respond(
+                        content = """{"responseContext":{"visitorData":"pinned"}}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val httpClient =
+                HttpClient(engine) {
+                    expectSuccess = false
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val client = InnerTubeAccountClient(httpClient)
+            try {
+                client.applySession(
+                    AccountSession(
+                        cookie = "SAPISID=fake-auth",
+                        visitorData = "session-visitor",
+                        dataSyncId = "333",
+                    ),
+                )
+
+                client.browseRaw(
+                    browseId = "FEmusic_home",
+                    continuation = "outer-token-1",
+                    visitorData = "pinned-visitor",
+                )
+
+                assertEquals(1, seen.size)
+                assertTrue(seen.single().path.endsWith("/browse"))
+                assertTrue(seen.single().body, "\"visitorData\":\"pinned-visitor\"" in seen.single().body)
+                assertTrue(seen.single().body, "\"continuation\":\"outer-token-1\"" in seen.single().body)
+                assertTrue(seen.single().body, "\"visitorData\":\"session-visitor\"" !in seen.single().body)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun mapsHttpFailureToAccountError() =
         runBlocking {
             val client =

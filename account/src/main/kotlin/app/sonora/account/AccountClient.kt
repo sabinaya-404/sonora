@@ -16,11 +16,15 @@ interface AccountClient : Closeable {
     /** Reads the live account header, or returns null when the response has no account. */
     suspend fun fetchProfile(): AccountProfile?
 
-    /** Authenticated raw browse for account/library pages. */
+    /**
+     * Authenticated raw browse for account/library pages. [visitorData] pins the
+     * visitor from the response that issued [continuation]; null keeps session policy.
+     */
     suspend fun browseRaw(
         browseId: String,
         params: String? = null,
         continuation: String? = null,
+        visitorData: String? = null,
     ): String
 
     /**

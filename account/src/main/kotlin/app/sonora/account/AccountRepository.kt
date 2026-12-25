@@ -76,11 +76,12 @@ class AccountRepository(
         browseId: String,
         params: String? = null,
         continuation: String? = null,
+        visitorData: String? = null,
     ): JsonObject {
         val expected = _session.value ?: throw AccountError.SignedOut
         val raw =
             try {
-                client.browseRaw(browseId, params, continuation)
+                client.browseRaw(browseId, params, continuation, visitorData)
             } catch (error: AccountError.Http) {
                 if (error.status == 401 || error.status == 403) recheckOrThrow(error)
                 throw error
@@ -109,9 +110,18 @@ class AccountRepository(
             skipFirstItem = skipFirstItem,
         )
 
-    /** Reads and parses one page of the authenticated personalized Home feed. */
-    suspend fun browseHome(): RemoteHomePage =
-        AccountPageParser.parseHomePage(browseAccountPage(RemoteLibrary.HOME_BROWSE_ID))
+    /**
+     * Reads and parses one page of the authenticated personalized Home feed.
+     * [continuation] pins the visitor from the response that issued the cursor.
+     */
+    suspend fun browseHome(continuation: HomeContinuation? = null): RemoteHomePage =
+        AccountPageParser.parseHomePage(
+            browseAccountPage(
+                RemoteLibrary.HOME_BROWSE_ID,
+                continuation = continuation?.token,
+                visitorData = continuation?.visitorData,
+            ),
+        )
 
     /** Reads and parses a read-only playlist detail page. */
     suspend fun browsePlaylistPage(

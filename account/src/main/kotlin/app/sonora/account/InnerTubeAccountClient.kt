@@ -173,6 +173,7 @@ class InnerTubeAccountClient internal constructor(
         browseId: String,
         params: String?,
         continuation: String?,
+        visitorData: String?,
     ): String {
         if (continuation == null) {
             try {
@@ -191,6 +192,7 @@ class InnerTubeAccountClient internal constructor(
                     params = params,
                     continuation = continuation,
                     setLogin = true,
+                    requestVisitorData = visitorData,
                 )
             }
         if (response.status.value !in 200..299) {

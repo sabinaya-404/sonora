@@ -36,6 +36,8 @@ class AccountRepositoryTest {
         var profileResult: () -> AccountProfile? = { null }
         var browseResult: () -> String = { "{}" }
         val browseIds = mutableListOf<String>()
+        val browseContinuations = mutableListOf<String?>()
+        val browseVisitorData = mutableListOf<String?>()
         val validated = mutableListOf<AccountSession>()
         var likeResult: suspend (String, Boolean) -> String = { _, _ -> """{"responseContext":{}}""" }
         val likeCalls = mutableListOf<Pair<String, Boolean>>()
@@ -63,8 +65,11 @@ class AccountRepositoryTest {
             browseId: String,
             params: String?,
             continuation: String?,
+            visitorData: String?,
         ): String {
             browseIds += browseId
+            browseContinuations += continuation
+            browseVisitorData += visitorData
             return browseResult()
         }
 
@@ -408,6 +413,61 @@ class AccountRepositoryTest {
             assertEquals(listOf("FEmusic_home"), client.browseIds)
             assertEquals(listOf("Quick picks"), page.sections.map { it.title })
             assertEquals(listOf("vidHome"), page.sections.single().items.map { it.id })
+        }
+
+    @Test
+    fun browseHomeContinuationSendsTokenAndPinnedVisitor() =
+        runBlocking {
+            val persistence = FakePersistence(validSession)
+            val client = FakeClient()
+            val repository = AccountRepository(persistence, client)
+            repository.connect(validSession)
+            client.browseResult = {
+                """
+                {
+                  "responseContext": {"visitorData": "visitor-2"},
+                  "contents": {
+                    "sectionListContinuation": {
+                      "contents": [
+                        {
+                          "musicCarouselShelfRenderer": {
+                            "header": {
+                              "musicCarouselShelfBasicHeaderRenderer": {
+                                "title": {"runs": [{"text": "More mixes"}]}
+                              }
+                            },
+                            "contents": [
+                              {
+                                "musicTwoRowItemRenderer": {
+                                  "title": {"runs": [{"text": "Song C"}]},
+                                  "navigationEndpoint": {"watchEndpoint": {"videoId": "vidC"}}
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "continuationItemRenderer": {
+                            "continuationEndpoint": {
+                              "continuationCommand": {"token": "outer-token-2"}
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+                """.trimIndent()
+            }
+
+            val page = repository.browseHome(HomeContinuation("outer-token-1", "visitor-1"))
+
+            assertEquals(listOf("FEmusic_home"), client.browseIds)
+            assertEquals(listOf("outer-token-1"), client.browseContinuations)
+            assertEquals(listOf("visitor-1"), client.browseVisitorData)
+            assertEquals(listOf("More mixes"), page.sections.map { it.title })
+            assertEquals(listOf("vidC"), page.sections.single().items.map { it.id })
+            assertEquals(HomeContinuation("outer-token-2", "visitor-2"), page.continuation)
         }
 
     @Test
