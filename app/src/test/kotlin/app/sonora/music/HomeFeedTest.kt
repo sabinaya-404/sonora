@@ -69,9 +69,30 @@ class HomeFeedTest {
         assertEquals(HomeSectionLayout.COLUMNS, recents.layout)
         assertEquals(20, recents.tracks.size)
         assertEquals(
-            listOf(5, 5, 2),
+            listOf(4, 4, 4),
             trackColumns((1..12).map { track("t$it") }).map { column -> column.size },
         )
+    }
+
+    @Test
+    fun remoteRowSubtitlePrefersFullByline() {
+        val typed = app.sonora.account.RemoteLibraryItem(
+            kind = app.sonora.account.RemoteItemKind.SONG,
+            id = "vid1",
+            title = "Song",
+            subtitle = "Song \u2022 Ari Abdul",
+            artists = listOf("Ari Abdul"),
+        )
+        val plays = app.sonora.account.RemoteLibraryItem(
+            kind = app.sonora.account.RemoteItemKind.SONG,
+            id = "vid2",
+            title = "Song 2",
+            subtitle = "The Mar\u00EDas \u2022 465M plays \u2022 Submarine",
+            artists = listOf("The Mar\u00EDas"),
+        )
+
+        assertEquals("Song \u2022 Ari Abdul", remoteRowSubtitle(typed))
+        assertEquals("The Mar\u00EDas", remoteRowSubtitle(plays))
     }
 
     @Test
@@ -122,7 +143,7 @@ class HomeFeedTest {
         assertEquals(listOf("m1"), feed.sections[1].remoteItems.map { it.id })
         assertEquals(HomeSectionLayout.COLUMNS, feed.sections[2].layout)
         assertEquals(HomeSectionLayout.CARDS, feed.sections[3].layout)
-        assertEquals(HomeSectionLayout.CARDS, feed.sections[4].layout)
+        assertEquals(HomeSectionLayout.COLUMNS, feed.sections[4].layout)
         assertEquals(HomeSectionLayout.CARDS, feed.sections[5].layout)
     }
 

@@ -84,7 +84,7 @@ internal data class HomeFeedSection(
 )
 
 /** Splits items into swipeable columns of [rowsPerColumn] rows (YouTube Music Home pattern). */
-internal fun <T> trackColumns(items: List<T>, rowsPerColumn: Int = 5): List<List<T>> =
+internal fun <T> trackColumns(items: List<T>, rowsPerColumn: Int = 4): List<List<T>> =
     items.chunked(rowsPerColumn)
 
 internal data class HomeFeed(
@@ -158,7 +158,7 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
         knownShelf({ it.contains("song mixes") }, HomeSectionLayout.COLUMNS, 20)
         knownShelf({ it.contains("listen again") }, HomeSectionLayout.COLUMNS, 20)
         knownShelf({ it.contains("this year") }, HomeSectionLayout.CARDS, 10)
-        knownShelf({ it.contains("cover") }, HomeSectionLayout.CARDS, 10)
+        knownShelf({ it.contains("cover") }, HomeSectionLayout.COLUMNS, 10)
         knownShelf({ it.contains("community") }, HomeSectionLayout.CARDS, 10)
 
         indexed
@@ -461,7 +461,7 @@ private fun HomeHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 18.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 18.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -501,10 +501,10 @@ private fun TopPicksRow(
             lineHeight = 28.sp,
             letterSpacing = (-0.45).sp,
             color = palette.foreground,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(
@@ -685,56 +685,32 @@ private fun HomeMusicSection(
     onPlayTrack: (Track) -> Unit,
 ) {
     val rowState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val columns = trackColumns(section.tracks)
     val remoteColumns = section.remoteItems.takeIf { it.isNotEmpty() }?.let { trackColumns(it) }
-    val itemCount = when {
-        section.layout == HomeSectionLayout.COLUMNS -> remoteColumns?.size ?: columns.size
-        section.remoteItems.isNotEmpty() -> section.remoteItems.size
-        else -> section.tracks.size
-    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 27.dp),
+            .padding(top = 36.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = if (section.description != null) 8.dp else 12.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = if (section.description != null) 8.dp else 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = section.title,
-                fontSize = 22.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                lineHeight = 28.sp,
-                letterSpacing = (-0.45).sp,
+                lineHeight = 24.sp,
+                letterSpacing = (-0.4).sp,
                 color = palette.foreground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Box(
-                modifier = Modifier
-                    .size(width = 28.dp, height = 30.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable {
-                        scope.launch {
-                            val current = rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-                            val next = current + 1
-                            if (next in 0 until itemCount) {
-                                rowState.animateScrollToItem(next)
-                            }
-                        }
-                    }
-                    .semantics { contentDescription = "See more ${section.title}" },
-                contentAlignment = Alignment.Center,
-            ) {
-                ChevronRightGlyph(color = palette.muted, modifier = Modifier.size(22.dp))
-            }
         }
         if (section.description != null) {
             Text(
@@ -742,26 +718,25 @@ private fun HomeMusicSection(
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 color = palette.muted,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             )
         }
         if (section.layout == HomeSectionLayout.COLUMNS && remoteColumns != null) {
             LazyRow(
                 state = rowState,
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(
                     items = remoteColumns,
                     key = { index, column -> "rcolumn-$index-${column.firstOrNull()?.id.orEmpty()}" },
                 ) { _, column ->
-                    Column(modifier = Modifier.width(300.dp)) {
-                        column.forEachIndexed { rowIndex, item ->
+                    Column(modifier = Modifier.width(345.dp)) {
+                        column.forEach { item ->
                             RemoteTrackRow(
                                 item = item,
                                 palette = palette,
                                 onClick = item.toTrack()?.let { track -> { onPlayTrack(track) } },
-                                modifier = Modifier.padding(top = if (rowIndex == 0) 0.dp else 4.dp),
                             )
                         }
                     }
@@ -770,20 +745,19 @@ private fun HomeMusicSection(
         } else if (section.layout == HomeSectionLayout.COLUMNS) {
             LazyRow(
                 state = rowState,
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(
                     items = columns,
                     key = { index, column -> "column-$index-${column.firstOrNull()?.id.orEmpty()}" },
                 ) { _, column ->
-                    Column(modifier = Modifier.width(300.dp)) {
-                        column.forEachIndexed { rowIndex, track ->
+                    Column(modifier = Modifier.width(345.dp)) {
+                        column.forEach { track ->
                             TrackListRow(
                                 track = track,
                                 palette = palette,
                                 onClick = { onPlayTrack(track) },
-                                modifier = Modifier.padding(top = if (rowIndex == 0) 0.dp else 4.dp),
                             )
                         }
                     }
@@ -792,8 +766,8 @@ private fun HomeMusicSection(
         } else if (section.remoteItems.isNotEmpty()) {
             LazyRow(
                 state = rowState,
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 itemsIndexed(
                     items = section.remoteItems,
@@ -810,8 +784,8 @@ private fun HomeMusicSection(
         } else {
             LazyRow(
                 state = rowState,
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 itemsIndexed(
                     items = section.tracks,
@@ -855,15 +829,28 @@ private fun RemoteTrackRow(
     EntryRow(
         artworkUri = item.thumbnailUrl,
         title = item.title,
-        subtitle = item.rowSubtitle(),
+        subtitle = remoteRowSubtitle(item),
         palette = palette,
         onClick = onClick,
         modifier = modifier,
     )
 }
 
-private fun RemoteLibraryItem.rowSubtitle(): String =
-    artists.joinToString(", ").ifBlank { subtitle.orEmpty() }
+private val ROW_TYPE_PREFIXES = setOf("Song", "Single", "Album", "Playlist", "Video", "Episode")
+
+/** Row byline like Bitchord: full "Song \u2022 Artist" only for typed bylines, otherwise artists only. */
+internal fun remoteRowSubtitle(item: RemoteLibraryItem): String {
+    val subtitle = item.subtitle?.takeIf { it.isNotBlank() }
+        ?: return item.artists.joinToString(", ")
+    return if (subtitle.substringBefore(" \u2022 ") in ROW_TYPE_PREFIXES) {
+        subtitle
+    } else {
+        item.artists.joinToString(", ").ifBlank { subtitle }
+    }
+}
+
+internal fun remoteCardSubtitle(item: RemoteLibraryItem): String =
+    item.subtitle?.takeIf { it.isNotBlank() } ?: item.artists.joinToString(", ")
 
 @Composable
 private fun EntryRow(
@@ -877,7 +864,7 @@ private fun EntryRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(56.dp)
             .clip(RoundedCornerShape(6.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .semantics { contentDescription = "$title by $subtitle" },
@@ -886,17 +873,18 @@ private fun EntryRow(
         TrackArtwork(
             artworkUri = artworkUri,
             artworkBitmap = null,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(40.dp),
             cornerRadiusDp = 6,
         )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 10.dp),
+                .padding(start = 20.dp),
         ) {
             Text(
                 text = title,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 20.sp,
                 color = palette.foreground,
                 maxLines = 1,
@@ -919,27 +907,27 @@ private fun CollectionCard(
     item: RemoteLibraryItem,
     palette: HomePalette,
 ) {
-    Column(modifier = Modifier.width(155.dp)) {
+    Column(modifier = Modifier.width(150.dp)) {
         TrackArtwork(
             artworkUri = item.thumbnailUrl,
             artworkBitmap = null,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            cornerRadiusDp = 7,
+            cornerRadiusDp = 10,
         )
         Text(
             text = item.title,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Normal,
-            lineHeight = 19.sp,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 20.sp,
             color = palette.foreground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 7.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            text = item.rowSubtitle(),
+            text = remoteCardSubtitle(item),
             fontSize = 13.sp,
             lineHeight = 18.sp,
             color = palette.muted,
@@ -957,8 +945,8 @@ private fun AlbumCard(
 ) {
     Column(
         modifier = Modifier
-            .width(155.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .width(150.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
     ) {
         TrackArtwork(
@@ -967,17 +955,17 @@ private fun AlbumCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            cornerRadiusDp = 7,
+            cornerRadiusDp = 10,
         )
         Text(
             text = track.title,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Normal,
-            lineHeight = 19.sp,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 20.sp,
             color = palette.foreground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 7.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
         Text(
             text = track.artist,
@@ -1004,11 +992,11 @@ private fun HomeFeedSkeleton(
                 lineHeight = 28.sp,
                 letterSpacing = (-0.45).sp,
                 color = palette.foreground,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             )
             LazyRow(
                 userScrollEnabled = false,
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(List(2) { it }) { _, _ ->
@@ -1023,12 +1011,12 @@ private fun HomeFeedSkeleton(
         }
         Column(
             modifier = Modifier
-                .padding(top = 27.dp)
+                .padding(top = 36.dp)
                 .fillMaxWidth(),
         ) {
             ShimmerBox(
                 modifier = Modifier
-                    .padding(start = 20.dp)
+                    .padding(start = 16.dp)
                     .width(140.dp)
                     .height(22.dp),
                 cornerRadius = 5,
@@ -1036,13 +1024,13 @@ private fun HomeFeedSkeleton(
             Spacer(Modifier.height(12.dp))
             LazyRow(
                 userScrollEnabled = false,
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(List(4) { it }) { _, _ ->
-                    Column(modifier = Modifier.width(155.dp)) {
-                        ShimmerBox(modifier = Modifier.size(155.dp), cornerRadius = 7)
-                        Spacer(Modifier.height(7.dp))
+                    Column(modifier = Modifier.width(150.dp)) {
+                        ShimmerBox(modifier = Modifier.size(150.dp), cornerRadius = 10)
+                        Spacer(Modifier.height(8.dp))
                         ShimmerBox(
                             modifier = Modifier
                                 .width(110.dp)
