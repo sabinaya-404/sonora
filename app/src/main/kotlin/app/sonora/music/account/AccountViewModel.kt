@@ -54,6 +54,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
     private var generation = 0L
     private var restoreJob: Job? = null
     private var connectJob: Job? = null
+    private var homeJob: Job? = null
     private var playlistsJob: Job? = null
     private var likedSongsJob: Job? = null
     private var artistsJob: Job? = null
@@ -146,6 +147,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                         connectErrorMessage = null,
                         needsReconnect = false,
                         connectSuccessCount = it.connectSuccessCount + 1,
+                        home = AccountHomeState(),
                         playlists = RemoteListState(),
                         likedSongs = RemoteListState(),
                         artists = RemoteListState(),
@@ -209,6 +211,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                 session = null,
                 isConnecting = false,
                 needsReconnect = true,
+                home = AccountHomeState(),
                 playlists = RemoteListState(),
                 likedSongs = RemoteListState(),
                 artists = RemoteListState(),
@@ -217,6 +220,65 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
             )
         }
     }
+
+    // Personalized Home
+
+    fun loadHome(refresh: Boolean = false) {
+        if (_uiState.value.session == null) return
+        val existing = _uiState.value.home
+        if (existing.isLoading) return
+        if (!refresh && existing.hasLoaded) return
+        val token = generation
+        homeJob?.cancel()
+        _uiState.update { it.copy(home = it.home.copy(isLoading = true, errorMessage = null)) }
+        homeJob =
+            scope.launch {
+                try {
+                    val sections = repository.browseHome()
+                    if (generation != token) return@launch
+                    _uiState.update {
+                        it.copy(
+                            home =
+                                AccountHomeState(
+                                    sections = sections,
+                                    isLoading = false,
+                                    hasLoaded = true,
+                                ),
+                        )
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: AccountError) {
+                    if (generation != token) return@launch
+                    if (error.isExpiredSession()) {
+                        expireSession()
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                home =
+                                    it.home.copy(
+                                        isLoading = false,
+                                        errorMessage = remoteErrorText(error),
+                                    ),
+                            )
+                        }
+                    }
+                } catch (_: Exception) {
+                    if (generation != token) return@launch
+                    _uiState.update {
+                        it.copy(
+                            home =
+                                it.home.copy(
+                                    isLoading = false,
+                                    errorMessage = "Couldn't load your home feed. Try again.",
+                                ),
+                        )
+                    }
+                }
+            }
+    }
+
+    fun refreshHome() = loadHome(refresh = true)
 
     // Read-only remote library sections
 
@@ -282,6 +344,8 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
 
     private fun cancelRemoteJobs() {
         RemoteSection.entries.forEach(::cancelSection)
+        homeJob?.cancel()
+        homeJob = null
         detailJob?.cancel()
         detailJob = null
     }

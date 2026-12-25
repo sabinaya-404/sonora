@@ -1,5 +1,6 @@
 package app.sonora.music.account
 
+import app.sonora.account.RemoteHomeSection
 import app.sonora.account.RemoteItemKind
 import app.sonora.account.RemoteLibraryItem
 import org.junit.Assert.assertEquals
@@ -49,5 +50,30 @@ class RemoteTrackMappingTest {
     fun ignoresNonSongAndBlankIds() {
         assertNull(RemoteLibraryItem(RemoteItemKind.PLAYLIST, id = "PL1", title = "List").toTrack())
         assertNull(RemoteLibraryItem(RemoteItemKind.SONG, id = " ", title = "Blank").toTrack())
+    }
+
+    @Test
+    fun mapsHomeShelfSongsToTracksAndDropsShelfWithoutSongs() {
+        val songsOnly =
+            RemoteHomeSection(
+                title = "Quick picks",
+                items =
+                    listOf(
+                        RemoteLibraryItem(RemoteItemKind.SONG, id = "vid1", title = "One"),
+                        RemoteLibraryItem(RemoteItemKind.ALBUM, id = "MPREb_x", title = "Album"),
+                        RemoteLibraryItem(RemoteItemKind.SONG, id = "vid2", title = "Two"),
+                    ),
+            )
+        val albumsOnly =
+            RemoteHomeSection(
+                title = "New releases",
+                items = listOf(RemoteLibraryItem(RemoteItemKind.ALBUM, id = "MPREb_y", title = "Album")),
+            )
+
+        val section = songsOnly.toHomeSection()
+
+        assertEquals("Quick picks", section?.title)
+        assertEquals(listOf("yt:vid1", "yt:vid2"), section?.tracks?.map { it.id })
+        assertNull(albumsOnly.toHomeSection())
     }
 }

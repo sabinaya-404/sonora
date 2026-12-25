@@ -95,6 +95,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sonora.model.Track
 import app.sonora.music.account.AccountLoginScreen
 import app.sonora.music.account.AccountViewModel
+import app.sonora.music.account.toHomeSection
 import app.sonora.music.media.AudioPermissions
 import app.sonora.music.playback.PlaybackUiState
 import app.sonora.music.playback.PlaybackViewModel
@@ -153,6 +154,10 @@ fun SonoraApp(
         }
     }
 
+    LaunchedEffect(accountState.session) {
+        if (accountState.session != null) accountViewModel.loadHome()
+    }
+
     BackHandler(enabled = showFullPlayer) { showFullPlayer = false }
 
     // Status bar icons follow what is behind them: the expanded player is always
@@ -174,6 +179,20 @@ fun SonoraApp(
     val libraryListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
 
+    val signedIn = accountState.session != null
+    val accountHomeSections = remember(accountState.home.sections) {
+        accountState.home.sections.mapNotNull { section -> section.toHomeSection() }
+    }
+    val homeUiState = if (signedIn) {
+        uiState.copy(
+            homeSections = accountHomeSections,
+            isLoadingHome = accountState.home.isLoading,
+            homeErrorMessage = accountState.home.errorMessage,
+        )
+    } else {
+        uiState
+    }
+
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         val tabContentPadding = PaddingValues(
             top = innerPadding.calculateTopPadding(),
@@ -192,8 +211,8 @@ fun SonoraApp(
             ) { tab ->
             if (tab == TAB_HOME) {
                 HomeTab(
-                    uiState = uiState,
-                    onRetryHome = viewModel::refreshHomeFeed,
+                    uiState = homeUiState,
+                    onRetryHome = if (signedIn) accountViewModel::refreshHome else viewModel::refreshHomeFeed,
                     onPlayTrack = { track -> viewModel.playTrack(track) },
                     onProfileClick = { showAccountSheet = true },
                     listState = homeListState,
