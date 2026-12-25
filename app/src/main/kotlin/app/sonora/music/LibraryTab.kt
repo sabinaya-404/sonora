@@ -351,6 +351,18 @@ internal fun LibraryTab(
                     }
                 }
             }
+            if ((section == SECTION_LIKED || section == SECTION_DOWNLOADS) &&
+                detailTracks.isNotEmpty()
+            ) {
+                item(key = "detail-count") {
+                    Text(
+                        text = if (detailTracks.size == 1) "1 song" else "${detailTracks.size} songs",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    )
+                }
+            }
             val suppressEmpty =
                 showRemoteLiked &&
                     (
@@ -458,19 +470,16 @@ internal fun LibraryTab(
                         LibraryDivider()
                         LibraryGroupRow(
                             label = "Liked Songs",
-                            count = likedTracks.size,
                             onClick = { section = SECTION_LIKED },
                         ) { color -> StarGlyph(color) }
                         LibraryDivider()
                         LibraryGroupRow(
                             label = "Downloads",
-                            count = uiState.downloads.size,
                             onClick = { section = SECTION_DOWNLOADS },
                         ) { color -> DownloadGlyph(color) }
                         LibraryDivider()
                         LibraryGroupRow(
                             label = "Local Files",
-                            count = tracks.size,
                             onClick = { section = SECTION_LOCAL_FILES },
                         ) { color -> NoteGlyph(color) }
                     }
@@ -572,6 +581,16 @@ internal fun LibraryTab(
                 }
             }
             SECTION_LOCAL_FILES -> {
+                if (tracks.isNotEmpty()) {
+                    item(key = "local-files-count") {
+                        Text(
+                            text = if (tracks.size == 1) "1 song" else "${tracks.size} songs",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                        )
+                    }
+                }
                 item(key = "local-files-groups") {
                     Column(
                         modifier = feedItemEnter()
