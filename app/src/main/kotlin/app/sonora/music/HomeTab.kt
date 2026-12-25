@@ -1067,11 +1067,15 @@ private fun CollectionCard(
     palette: HomePalette,
     onClick: (() -> Unit)? = null,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(targetValue = if (pressed && onClick != null) 0.97f else 1f, label = "cardPress")
     Column(
         modifier = Modifier
             .width(150.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(10.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick) else Modifier),
     ) {
         TrackArtwork(
             artworkUri = item.thumbnailUrl,
@@ -1108,11 +1112,15 @@ private fun AlbumCard(
     palette: HomePalette,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(targetValue = if (pressed) 0.97f else 1f, label = "albumPress")
     Column(
         modifier = Modifier
             .width(150.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {
         TrackArtwork(
             artworkUri = track.artworkUri,
