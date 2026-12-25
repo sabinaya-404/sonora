@@ -779,8 +779,8 @@ private fun TrackListRow(
         ) {
             Text(
                 text = track.title,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
                 color = palette.foreground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
