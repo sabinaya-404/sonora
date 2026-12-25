@@ -95,8 +95,8 @@ internal data class HomeFeed(
 /**
  * Turns the real home feed and listening history into the Listen Now sections:
  * two editorial picks from actual tracks, then Recents, the known YouTube
- * shelves in a fixed order (albums, listen again, mixes, this year,
- * community) and the remaining feed sections (artist picks as "More Like
+ * shelves in a fixed order (albums and singles, song mixes, listen again,
+ * this year, covers, community) and the remaining feed sections (artist picks as "More Like
  * <artist>"). Mood shelves are dropped.
  */
 internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
@@ -126,7 +126,12 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
             )
         }
 
-        fun knownShelf(matches: (String) -> Boolean, layout: HomeSectionLayout, cap: Int) {
+        fun knownShelf(
+            matches: (String) -> Boolean,
+            layout: HomeSectionLayout,
+            cap: Int,
+            displayTitle: String? = null,
+        ) {
             val found = indexed.firstOrNull { (index, section) ->
                 index !in used && matches(section.title.lowercase())
             } ?: return
@@ -134,7 +139,7 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
             val section = found.second
             add(
                 HomeFeedSection(
-                    title = section.title,
+                    title = displayTitle ?: section.title,
                     tracks = section.tracks.distinctBy { track -> track.id }.take(cap),
                     key = "home-${found.first}-${section.title}",
                     layout = layout,
@@ -143,10 +148,17 @@ internal fun buildHomeFeed(state: PlaybackUiState): HomeFeed {
             )
         }
 
-        knownShelf({ it.contains("album") }, HomeSectionLayout.CARDS, 10)
-        knownShelf({ it.contains("listen again") }, HomeSectionLayout.COLUMNS, 20)
+        // The album shelf arrives titled "Fresh drops" (or an album-titled shelf).
+        knownShelf(
+            { it.contains("album") || it == "fresh drops" },
+            HomeSectionLayout.CARDS,
+            10,
+            displayTitle = "Albums and Singles",
+        )
         knownShelf({ it.contains("song mixes") }, HomeSectionLayout.COLUMNS, 20)
+        knownShelf({ it.contains("listen again") }, HomeSectionLayout.COLUMNS, 20)
         knownShelf({ it.contains("this year") }, HomeSectionLayout.CARDS, 10)
+        knownShelf({ it.contains("cover") }, HomeSectionLayout.CARDS, 10)
         knownShelf({ it.contains("community") }, HomeSectionLayout.CARDS, 10)
 
         indexed

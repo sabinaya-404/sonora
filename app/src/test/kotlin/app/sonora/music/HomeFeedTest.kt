@@ -103,8 +103,9 @@ class HomeFeedTest {
                 HomeSection("From the community", emptyList(), HomeSectionLayout.CARDS, listOf(item("c1"))),
                 HomeSection("Listen again", listOf(track("l1")), HomeSectionLayout.CARDS),
                 HomeSection("Song mixes", emptyList(), HomeSectionLayout.CARDS, listOf(item("m1"))),
-                HomeSection("Albums and Singles", emptyList(), HomeSectionLayout.CARDS, listOf(item("a1"))),
-                HomeSection("This year", emptyList(), HomeSectionLayout.CARDS, listOf(item("y1"))),
+                HomeSection("Fresh drops", emptyList(), HomeSectionLayout.CARDS, listOf(item("a1"))),
+                HomeSection("This year in music", emptyList(), HomeSectionLayout.CARDS, listOf(item("y1"))),
+                HomeSection("Covers and remixes", listOf(track("v1")), HomeSectionLayout.CARDS),
                 HomeSection("Trending songs", listOf(track("t1")), HomeSectionLayout.CARDS),
             ),
         )
@@ -112,16 +113,17 @@ class HomeFeedTest {
         val feed = buildHomeFeed(state)
 
         assertEquals(
-            listOf("Albums and Singles", "Listen again", "Song mixes", "This year", "From the community", "Trending songs"),
+            listOf("Albums and Singles", "Song mixes", "Listen again", "This year in music", "Covers and remixes", "From the community", "Trending songs"),
             feed.sections.map { it.title },
         )
         assertEquals(HomeSectionLayout.CARDS, feed.sections[0].layout)
         assertEquals(listOf("a1"), feed.sections[0].remoteItems.map { it.id })
         assertEquals(HomeSectionLayout.COLUMNS, feed.sections[1].layout)
+        assertEquals(listOf("m1"), feed.sections[1].remoteItems.map { it.id })
         assertEquals(HomeSectionLayout.COLUMNS, feed.sections[2].layout)
-        assertEquals(listOf("m1"), feed.sections[2].remoteItems.map { it.id })
         assertEquals(HomeSectionLayout.CARDS, feed.sections[3].layout)
         assertEquals(HomeSectionLayout.CARDS, feed.sections[4].layout)
+        assertEquals(HomeSectionLayout.CARDS, feed.sections[5].layout)
     }
 
     @Test
@@ -142,7 +144,7 @@ class HomeFeedTest {
         )
         val sections = buildHomeFeed(appended).sections
 
-        assertEquals(listOf("More Like X", "Trending songs", "Covers and remixes", "Covers and remixes"), sections.map { it.title })
+        assertEquals(listOf("Covers and remixes", "More Like X", "Trending songs", "Covers and remixes"), sections.map { it.title })
         assertEquals(coversKeyBefore, sections.first { it.title == "Covers and remixes" }.key)
         assertEquals(sections.size, sections.map { it.key }.distinct().size)
     }
