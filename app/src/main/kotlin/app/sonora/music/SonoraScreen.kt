@@ -73,8 +73,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import app.sonora.music.backdrop.backdrops.layerBackdrop
-import app.sonora.music.backdrop.backdrops.rememberLayerBackdrop
 import app.sonora.music.playback.GlassMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -213,26 +211,14 @@ fun SonoraApp(
     } else {
         uiState
     }
-    val glassBackdrop = rememberLayerBackdrop()
-    val useGlass = uiState.glassMode != GlassMode.OFF
-
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         val tabContentPadding = PaddingValues(
             top = innerPadding.calculateTopPadding(),
             bottom = innerPadding.calculateBottomPadding() +
                 if (currentTrack != null) 160.dp else 88.dp,
         )
-        CompositionLocalProvider(
-            LocalGlassMode provides uiState.glassMode,
-            LocalAppBackdrop provides if (useGlass) glassBackdrop else app.sonora.music.backdrop.backdrops.emptyBackdrop(),
-        ) {
-        Box(
-            modifier = if (useGlass) {
-                Modifier.fillMaxSize().layerBackdrop(glassBackdrop)
-            } else {
-                Modifier.fillMaxSize()
-            },
-        ) {
+        CompositionLocalProvider(LocalGlassMode provides uiState.glassMode) {
+        Box(modifier = Modifier.fillMaxSize()) {
             if (!showFullPlayer) {
             AnimatedContent(
                 targetState = selectedTab,
