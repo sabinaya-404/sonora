@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.os.Message
+import android.util.Log
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -63,7 +64,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.sonora.account.AccountTokenParser
 import app.sonora.music.ChevronRightGlyph
+import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -239,6 +243,39 @@ private fun WebSignInView(
         if (connectError != null) captured.set(false)
     }
 
+    fun showBlockedNavigation(url: String) {
+        val host = runCatching { URI(url).host }.getOrNull()?.lowercase()?.takeIf(String::isNotBlank)
+        Log.w("AccountLogin", "Blocked sign-in navigation to ${host ?: "unknown host"}")
+        pageError =
+            if (host != null) {
+                "Sign-in tried to open an unsupported page (${host.take(64)}). Try again or use another account."
+            } else {
+                "Sign-in tried to open an unsupported page. Try again or use another account."
+            }
+    }
+
+    // Google sometimes sets the YouTube cookies but leaves the sign-in page spinning after
+    // the password step. Once the auth cookie exists, finish the redirect ourselves.
+    LaunchedEffect(Unit) {
+        var recoveryAttempted = false
+        while (isActive) {
+            delay(1000)
+            val view = webView ?: continue
+            val cookie = CookieManager.getInstance().getCookie(MUSIC_ORIGIN)
+            val hasAuthCookie =
+                !cookie.isNullOrBlank() && AccountTokenParser.hasSupportedAuthCookie(cookie)
+            if (!hasAuthCookie) {
+                recoveryAttempted = false
+                continue
+            }
+            if (captured.get() || recoveryAttempted) continue
+            val currentUrl = view.url.orEmpty()
+            if (isYouTubeMusicPage(currentUrl) || !isAllowedLoginUrl(currentUrl)) continue
+            recoveryAttempted = true
+            view.loadUrl(LOGIN_START_URL)
+        }
+    }
+
     fun disposePopup(popup: WebView) {
         popups.remove(popup)
         runCatching { popup.disposeForLogin() }
@@ -338,6 +375,7 @@ private fun WebSignInView(
                                     ) {
                                         super.onPageStarted(view, url, favicon)
                                         progress = 5
+                                        pageError = null
                                     }
 
                                     override fun onPageFinished(view: WebView, url: String?) {
@@ -363,12 +401,18 @@ private fun WebSignInView(
                                         request: WebResourceRequest,
                                     ): Boolean {
                                         if (!request.isForMainFrame) return false
-                                        return !isAllowedLoginUrl(request.url.toString())
+                                        val url = request.url.toString()
+                                        if (isAllowedLoginUrl(url)) return false
+                                        showBlockedNavigation(url)
+                                        return true
                                     }
 
                                     @Deprecated("Deprecated in Java")
-                                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
-                                        !isAllowedLoginUrl(url)
+                                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                                        if (isAllowedLoginUrl(url)) return false
+                                        showBlockedNavigation(url)
+                                        return true
+                                    }
                                 }
                             webChromeClient =
                                 object : WebChromeClient() {
@@ -387,7 +431,11 @@ private fun WebSignInView(
                                         val handled = AtomicBoolean(false)
                                         fun forwardPopup(url: String) {
                                             if (!handled.compareAndSet(false, true)) return
-                                            if (isAllowedLoginUrl(url)) view.loadUrl(url)
+                                            if (isAllowedLoginUrl(url)) {
+                                                view.loadUrl(url)
+                                            } else if (!url.equals("about:blank", ignoreCase = true)) {
+                                                showBlockedNavigation(url)
+                                            }
                                             view.post { disposePopup(popup) }
                                         }
                                         popup.settings.configureForLogin()
