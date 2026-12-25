@@ -51,10 +51,11 @@ object AccountPageParser {
     private val PLAYLIST_PREFIXES = listOf("VL", "PL", "RD", "OLAK5uy_")
 
     /**
-     * Parses an authenticated Home response into titled shelves in response order.
+     * Parses an authenticated Home response (first page or a continuation page) into
+     * titled shelves in response order, plus the cursor for the next page.
      * Non-shelf sections such as the tastebuilder prompt are skipped.
      */
-    fun parseHomePage(root: JsonObject): List<RemoteHomeSection> {
+    fun parseHomePage(root: JsonObject): RemoteHomePage {
         val sections = mutableListOf<RemoteHomeSection>()
         val containers = root.findObjects(setOf("sectionListRenderer", "sectionListContinuation"))
         for ((_, container) in containers) {
@@ -67,10 +68,24 @@ object AccountPageParser {
                     } ?: continue
                 val title = homeSectionTitle(renderer) ?: continue
                 val items = shelfContents(renderer)?.mapNotNull { item(it.obj()) }.orEmpty()
-                if (items.isNotEmpty()) sections += RemoteHomeSection(title = title, items = items)
+                if (items.isNotEmpty()) {
+                    sections += RemoteHomeSection(
+                        title = title,
+                        items = items,
+                        continuation = continuationIn(renderer),
+                    )
+                }
             }
         }
-        return sections
+        val token =
+            containers.firstNotNullOfOrNull { (_, container) -> continuationIn(container) }
+                ?: appendedContinuation(root)
+        val visitorData =
+            root.o("responseContext")?.s("visitorData")?.takeIf(String::isNotBlank)
+        return RemoteHomePage(
+            sections = sections,
+            continuation = token?.let { HomeContinuation(token = it, visitorData = visitorData) },
+        )
     }
 
     private fun homeSectionTitle(renderer: JsonObject): String? {

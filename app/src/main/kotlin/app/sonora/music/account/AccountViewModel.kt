@@ -303,7 +303,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
         homeJob =
             scope.launch {
                 try {
-                    val sections = repository.browseHome()
+                    val sections = repository.browseHome().sections
                     if (generation != token) return@launch
                     _uiState.update {
                         it.copy(

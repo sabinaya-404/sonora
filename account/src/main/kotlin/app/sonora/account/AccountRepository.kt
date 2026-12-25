@@ -109,8 +109,8 @@ class AccountRepository(
             skipFirstItem = skipFirstItem,
         )
 
-    /** Reads and parses the authenticated personalized Home shelves. */
-    suspend fun browseHome(): List<RemoteHomeSection> =
+    /** Reads and parses one page of the authenticated personalized Home feed. */
+    suspend fun browseHome(): RemoteHomePage =
         AccountPageParser.parseHomePage(browseAccountPage(RemoteLibrary.HOME_BROWSE_ID))
 
     /** Reads and parses a read-only playlist detail page. */

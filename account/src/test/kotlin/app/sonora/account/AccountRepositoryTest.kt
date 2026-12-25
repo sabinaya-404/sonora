@@ -403,11 +403,11 @@ class AccountRepositoryTest {
                 """.trimIndent()
             }
 
-            val sections = repository.browseHome()
+            val page = repository.browseHome()
 
             assertEquals(listOf("FEmusic_home"), client.browseIds)
-            assertEquals(listOf("Quick picks"), sections.map { it.title })
-            assertEquals(listOf("vidHome"), sections.single().items.map { it.id })
+            assertEquals(listOf("Quick picks"), page.sections.map { it.title })
+            assertEquals(listOf("vidHome"), page.sections.single().items.map { it.id })
         }
 
     @Test

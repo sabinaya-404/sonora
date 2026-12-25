@@ -413,7 +413,7 @@ class AccountPageParserTest {
                 """,
             )
 
-        val sections = AccountPageParser.parseHomePage(home)
+        val sections = AccountPageParser.parseHomePage(home).sections
 
         assertEquals(listOf("Quick picks", "Mixed for you"), sections.map { it.title })
         val first = sections[0].items.single()
@@ -478,7 +478,7 @@ class AccountPageParserTest {
                 """,
             )
 
-        val sections = AccountPageParser.parseHomePage(home)
+        val sections = AccountPageParser.parseHomePage(home).sections
 
         val items = sections.single().items
         assertEquals(RemoteItemKind.PLAYLIST, items[0].kind)
@@ -486,6 +486,141 @@ class AccountPageParserTest {
         assertEquals("VLRDTMAK5uy_one", items[0].browseId)
         assertEquals(RemoteItemKind.ALBUM, items[1].kind)
         assertEquals("MPREb_one", items[1].id)
+    }
+
+    @Test
+    fun homeFirstPageExposesOuterAndShelfContinuations() {
+        val home =
+            obj(
+                """
+                {
+                  "responseContext": {"visitorData": "visitor-1"},
+                  "contents": {
+                    "sectionListRenderer": {
+                      "contents": [
+                        {
+                          "musicCarouselShelfRenderer": {
+                            "header": {
+                              "musicCarouselShelfBasicHeaderRenderer": {
+                                "title": {"runs": [{"text": "Quick picks"}]}
+                              }
+                            },
+                            "contents": [
+                              {
+                                "musicTwoRowItemRenderer": {
+                                  "title": {"runs": [{"text": "Song A"}]},
+                                  "navigationEndpoint": {"watchEndpoint": {"videoId": "vidA"}}
+                                }
+                              }
+                            ],
+                            "continuations": [
+                              {"nextContinuationData": {"continuation": "shelf-token-1"}}
+                            ]
+                          }
+                        }
+                      ],
+                      "continuations": [
+                        {"nextContinuationData": {"continuation": "outer-token-1"}}
+                      ]
+                    }
+                  }
+                }
+                """,
+            )
+
+        val page = AccountPageParser.parseHomePage(home)
+
+        assertEquals(listOf("vidA"), page.sections.single().items.map { it.id })
+        assertEquals("shelf-token-1", page.sections.single().continuation)
+        assertEquals(HomeContinuation("outer-token-1", "visitor-1"), page.continuation)
+    }
+
+    @Test
+    fun homeContinuationPageParsesSectionsAndNextTokenAtEnd() {
+        val home =
+            obj(
+                """
+                {
+                  "responseContext": {"visitorData": "visitor-2"},
+                  "contents": {
+                    "sectionListContinuation": {
+                      "contents": [
+                        {
+                          "musicCarouselShelfRenderer": {
+                            "header": {
+                              "musicCarouselShelfBasicHeaderRenderer": {
+                                "title": {"runs": [{"text": "More mixes"}]}
+                              }
+                            },
+                            "contents": [
+                              {
+                                "musicTwoRowItemRenderer": {
+                                  "title": {"runs": [{"text": "Song C"}]},
+                                  "navigationEndpoint": {"watchEndpoint": {"videoId": "vidC"}}
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "continuationItemRenderer": {
+                            "continuationEndpoint": {
+                              "continuationCommand": {"token": "outer-token-2"}
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+                """,
+            )
+
+        val page = AccountPageParser.parseHomePage(home)
+
+        assertEquals(listOf("More mixes"), page.sections.map { it.title })
+        assertEquals(listOf("vidC"), page.sections.single().items.map { it.id })
+        assertNull(page.sections.single().continuation)
+        assertEquals(HomeContinuation("outer-token-2", "visitor-2"), page.continuation)
+    }
+
+    @Test
+    fun homeWithoutContinuationsReturnsNullCursor() {
+        val home =
+            obj(
+                """
+                {
+                  "contents": {
+                    "sectionListRenderer": {
+                      "contents": [
+                        {
+                          "musicCarouselShelfRenderer": {
+                            "header": {
+                              "musicCarouselShelfBasicHeaderRenderer": {
+                                "title": {"runs": [{"text": "Quick picks"}]}
+                              }
+                            },
+                            "contents": [
+                              {
+                                "musicTwoRowItemRenderer": {
+                                  "title": {"runs": [{"text": "Song A"}]},
+                                  "navigationEndpoint": {"watchEndpoint": {"videoId": "vidA"}}
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+                """,
+            )
+
+        val page = AccountPageParser.parseHomePage(home)
+
+        assertNull(page.continuation)
+        assertNull(page.sections.single().continuation)
     }
 
     private val playlistPage =
